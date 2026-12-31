@@ -7,7 +7,7 @@ message it came from. Flicker keeps the complete archive on your machine and
 builds each model request from recent exchanges and relevant older passages.
 Sending less repeated context can lower input costs as conversations grow.
 
-[Quick start](#quick-start) · [Memory and request building](#how-a-request-is-built) · [Benchmark](docs/context-cost-benchmark.md)
+[Quick start](#quick-start) · [Memory and request building](#how-a-request-is-built) · [Benchmarks](#what-smaller-requests-can-save)
 
 ## What Flicker gives you
 
@@ -26,6 +26,30 @@ Sending less repeated context can lower input costs as conversations grow.
   model, it receives the selected context for each request.
 
 ## What smaller requests can save
+
+### Live API results
+
+A historical OpenRouter test used Mistral 5 Nano on the same 360-exchange
+synthetic conversation for both strategies. The table compares sending
+full history with Flicker’s lexical recall.
+
+| Condition | Reported API charges, full history → Flicker | Correct recall answers | Usable responses |
+|---|---:|---:|---:|
+| Continuous replay | $0.04612 → $0.04812 (**4.3% higher**) | 48/48 → 46/48 | 394/408 → 374/408 |
+| After ~38 minutes idle, measured follow-ups | $0.12691 → $0.04874 (**61.6% lower**) | 47/48 → 46/48 | 399/407 → 363/407 |
+
+Flicker used about **94% fewer input tokens** in both runs. In continuous
+replay, roughly 90% of full-history input was served from cache and Flicker
+generated more output. After idle gaps, neither arm reported cache reads
+on the measured follow-ups. Flicker answered one or two fewer recall probes
+correctly and returned fewer usable responses in both runs.
+
+The [showcase benchmark report](https://github.com/cameronwendel/flicker-chat-showcase/blob/main/BENCHMARKS.md)
+includes the exact charges, cache reads, output counts, grading method, and
+cost per correct answer. These historical results cover one workload and
+model.
+
+### Offline replay on the public app
 
 In a reproducible offline replay of **5,390 synthetic sends**, Flicker’s
 lexical recall used **86.4% fewer estimated input tokens** than sending raw
