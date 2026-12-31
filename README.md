@@ -1,8 +1,42 @@
 # Flicker Chat
 
-Flicker Chat is a local-first chat app with inspectable conversation recall.
-Use it as a searchable archive, connect a local model, or bring your own API key.
-It builds a bounded request for each turn and shows the sources it used.
+**Local-first AI chat with memory you can inspect.**
+
+Pick up a long conversation, recover an earlier decision, and open the exact
+message it came from. Flicker keeps the complete archive on your machine and
+builds each model request from recent exchanges and relevant older passages.
+Sending less repeated context can lower input costs as conversations grow.
+
+[Quick start](#quick-start) · [Memory and request building](#how-a-request-is-built) · [Benchmark](docs/context-cost-benchmark.md)
+
+## What Flicker gives you
+
+- **Recall you can check.** See which messages went into a reply, jump to the
+  original source, and mark a decision as replaced so future recall can use
+  the correction. Word and identifier search works out of the box, with
+  optional local embeddings for semantic recall.
+- **Projects with their own context.** Keep chats, instructions, reference
+  files and editable working copies together. Each project starts with
+  project-only recall.
+- **Choice of models.** Connect a local model or bring an API key. Pin a model,
+  rotate keys, or let Adaptive routing choose among eligible models using
+  session budgets and available rate-limit signals.
+- **An archive you control.** Import supported chat exports, search and export
+  your data, and use Recall only without an account. If you choose a hosted
+  model, it receives the selected context for each request.
+
+## What smaller requests can save
+
+In a reproducible offline replay of **5,390 synthetic sends**, Flicker’s
+lexical recall used **86.4% fewer estimated input tokens** than sending raw
+full history. The estimate dropped from **23.5 million to 3.21 million** input
+tokens. With the same scripted outputs and illustrative uncached rates, the
+estimated total went from **$18.07 to $2.81**.
+
+The replay measures request size and retrieval. It supplied **593 of 609**
+labeled source spans in a separate set of recall probes. Real costs depend
+on the model, output length, conversation and provider caching.
+[Read the benchmark and reproduce it locally](docs/context-cost-benchmark.md).
 
 ## Quick start
 
