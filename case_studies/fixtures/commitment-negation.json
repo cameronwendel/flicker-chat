@@ -1,0 +1,17 @@
+{
+  "id": "commitment-negation",
+  "category": "commitment",
+  "archive": [
+    [
+      "promise",
+      "Jules will draft the calibration memo; Sumi will not draft it.",
+      "Recorded."
+    ]
+  ],
+  "query": "Who committed to drafting the calibration memo?",
+  "required": [
+    "promise"
+  ],
+  "forbidden": [],
+  "answer": "Jules"
+}

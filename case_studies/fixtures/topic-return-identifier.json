@@ -1,0 +1,17 @@
+{
+  "id": "topic-return-identifier",
+  "category": "topic-return",
+  "archive": [
+    [
+      "source",
+      "Unit RK-119 is stored in cabinet 16.",
+      "Recorded."
+    ]
+  ],
+  "query": "Where did we store RK-119?",
+  "required": [
+    "source"
+  ],
+  "forbidden": [],
+  "answer": "cabinet 16"
+}

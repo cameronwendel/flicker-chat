@@ -1,0 +1,18 @@
+{
+  "id": "pronoun-distant-camera",
+  "category": "pronoun",
+  "archive": [
+    [
+      "camera",
+      "The camera is called Wren.",
+      "Recorded."
+    ]
+  ],
+  "query": "What did we name it?",
+  "required": [
+    "camera"
+  ],
+  "forbidden": [],
+  "answer": "Wren",
+  "tail": 8
+}

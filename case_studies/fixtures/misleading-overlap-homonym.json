@@ -1,0 +1,27 @@
+{
+  "id": "misleading-overlap-homonym",
+  "category": "misleading-overlap",
+  "archive": [
+    [
+      "decoy",
+      "Seal the airlock with marine tape.",
+      "Recorded."
+    ],
+    [
+      "match",
+      "The rehabilitated seal was released at Sand Point.",
+      "Recorded."
+    ]
+  ],
+  "query": "Where was the rehabilitated seal released?",
+  "required": [
+    "match"
+  ],
+  "forbidden": [
+    "decoy"
+  ],
+  "answer": "Sand Point",
+  "wrong": [
+    "marine tape"
+  ]
+}

@@ -1,0 +1,59 @@
+name: Native Python runtime
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        python: ['3.11', '3.13']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run offline tests
+        run: python -m unittest discover -s tests -q
+      - name: Report fixed native checks
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          output_file="$(mktemp)"
+          python -m flicker_chat.native_runtime doctor >"$output_file"
+          code=$?
+          cat "$output_file"
+          if [ "$code" = 2 ]; then
+            python -c 'import json,sys; lines=[l for l in open(sys.argv[1]).read().splitlines() if l.strip()]; data=json.loads(lines[-1]); sys.exit(0 if data.get("status") == "blocked" else 1)' "$output_file" || { echo "::error::Doctor exit 2 without a blocked JSON status; not swallowing."; exit 1; }
+            echo "::warning::Native qualification blocked. Review the diagnostic report."
+          elif [ "$code" != 0 ]; then
+            exit "$code"
+          fi
+      - name: Run offline clean-venv source smoke
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          output_file="$(mktemp)"
+          python scripts/clean_install_check.py >"$output_file"
+          code=$?
+          cat "$output_file"
+          if [ "$code" = 2 ]; then
+            python -c 'import json,sys; lines=[l for l in open(sys.argv[1]).read().splitlines() if l.strip()]; data=json.loads(lines[-1]); sys.exit(0 if data.get("status") == "blocked" else 1)' "$output_file" || { echo "::error::Clean-venv exit 2 without a blocked JSON status; not swallowing."; exit 1; }
+            echo "::warning::Clean-venv source smoke blocked at the doctor step. Source smoke is not package-install proof; Linux is unverified without this Linux runner completing it."
+          elif [ "$code" != 0 ]; then
+            exit "$code"
+          fi

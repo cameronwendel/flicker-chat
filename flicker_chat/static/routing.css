@@ -1,0 +1,17 @@
+.routingPanel,.routingForm,.routingRoutes{display:grid;gap:16px;min-width:0}
+.routingPanel p,.routingPanel h3{margin:0;overflow-wrap:anywhere}
+.routingForm label:not(.routingConsent):not(.routingMember){display:grid;gap:6px;min-width:0;font-weight:600}
+.routingForm input:not([type=checkbox]),.routingForm select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius-control)}
+.routingRoute{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:var(--radius-control)}
+.routingRoute legend{font-weight:700;padding:0 6px}
+.routingRoute button,.routingForm>button,.routingPanel>button{justify-self:start}
+.routingConsent{display:flex;align-items:flex-start;gap:10px}
+.routingConsent input{flex:none;width:20px;height:20px;margin:2px 0 0}
+.routingSummary{display:grid;gap:12px;padding-inline-start:1.5em;margin:0}
+.routingSummaryItem{padding:12px;border:1px solid var(--line);border-radius:var(--radius-control)}
+.routingSummaryItem p{margin-top:6px}
+.routingStatus:empty{display:none}
+@media(max-width:480px){.routingRoute{grid-template-columns:minmax(0,1fr)}.routingForm input:not([type=checkbox]),.routingForm select{font-size:16px}}
+
+.routingMember{display:flex;align-items:flex-start;gap:10px;font-weight:600;margin-top:8px;min-width:0}
+.routingMember input{flex:none;width:20px;height:20px;margin:2px 0 0}

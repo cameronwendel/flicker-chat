@@ -1,0 +1,18 @@
+{
+  "id": "pronoun-recent-boat",
+  "category": "pronoun",
+  "archive": [
+    [
+      "boat",
+      "The blue survey boat is named Merganser.",
+      "Recorded."
+    ]
+  ],
+  "query": "What did we call it?",
+  "required": [
+    "boat"
+  ],
+  "forbidden": [],
+  "answer": "Merganser",
+  "tail": 0
+}

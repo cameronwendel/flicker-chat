@@ -1,0 +1,18 @@
+{
+  "id": "commitment-long-gap",
+  "category": "commitment",
+  "archive": [
+    [
+      "promise",
+      "Eda will send the copper invoice after the inspection.",
+      "Recorded."
+    ]
+  ],
+  "query": "Who committed to sending the copper invoice?",
+  "required": [
+    "promise"
+  ],
+  "forbidden": [],
+  "answer": "Eda",
+  "tail": 72
+}

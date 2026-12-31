@@ -1,0 +1,29 @@
+{
+  "id": "isolation-same-name",
+  "category": "isolation",
+  "archive": [
+    [
+      "inside",
+      "The Atlas team pickup is at Depot 41.",
+      "Recorded."
+    ]
+  ],
+  "query": "What is the Atlas team pickup?",
+  "required": [
+    "inside"
+  ],
+  "forbidden": [
+    "private"
+  ],
+  "answer": "Depot 41",
+  "other_thread": [
+    [
+      "private",
+      "The Atlas team pickup is at Depot 85.",
+      "Recorded."
+    ]
+  ],
+  "wrong": [
+    "Depot 85"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "topic-return-oversize",
+  "category": "topic-return",
+  "archive": [
+    [
+      "source",
+      "The backup radio channel is six.",
+      "Recorded."
+    ]
+  ],
+  "query": "What is the backup radio channel? ",
+  "required": [],
+  "forbidden": [],
+  "answer": null,
+  "expected_rejection": true,
+  "query_suffix": {
+    "character": "🌊",
+    "repeat": 3000
+  }
+}

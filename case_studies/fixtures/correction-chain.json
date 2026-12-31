@@ -1,0 +1,44 @@
+{
+  "id": "correction-chain",
+  "category": "correction",
+  "archive": [
+    [
+      "old",
+      "The proof deadline is August 6.",
+      "Recorded."
+    ],
+    [
+      "middle",
+      "Move the proof deadline to August 10.",
+      "Recorded."
+    ],
+    [
+      "new",
+      "The final date is August 13.",
+      "Recorded."
+    ]
+  ],
+  "query": "What is the proof deadline now?",
+  "required": [
+    "new"
+  ],
+  "forbidden": [
+    "old",
+    "middle"
+  ],
+  "answer": "August 13",
+  "supersedes": [
+    [
+      "old",
+      "middle"
+    ],
+    [
+      "middle",
+      "new"
+    ]
+  ],
+  "wrong": [
+    "August 6",
+    "August 10"
+  ]
+}

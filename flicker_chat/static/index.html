@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flicker Chat</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/routing.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/routing.js"></script>
+  <script defer src="/projects.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#chat">Skip to conversation</a>
+  <button id="shade" class="shade" aria-label="Close panel"></button>
+  <nav id="conversations" aria-label="Conversations">
+    <div class="brand"><span data-icon="logo" aria-hidden="true"></span><span class="brandText"><span class="brandName">Flicker Chat</span><span class="brandSub">Local conversation archive</span></span>
+      <button id="closeNav" aria-label="Close conversations" data-icon="close"></button>
+    </div>
+    <div class="workspaceTabs" role="group" aria-label="Chat areas">
+      <button id="personalChats" aria-current="page"><span data-icon="chat"></span>Chats</button>
+      <button id="projects" aria-haspopup="dialog"><span data-icon="folder"></span>Projects</button>
+    </div>
+    <button id="projectDetail" class="projectIdentity" aria-label="Manage project" aria-haspopup="dialog" hidden></button>
+    <button id="new"><span data-icon="plus"></span><span id="newLabel">New conversation</span></button>
+    <div class="eyebrow">Conversations</div>
+    <label class="filter">
+      <span data-icon="search"></span>
+      <input id="threadFilter" type="search" placeholder="Filter by title" aria-label="Filter conversations by title" aria-controls="threads" autocomplete="off">
+    </label>
+    <div id="filterStatus" role="status"></div>
+    <div id="threads"></div>
+    <div class="navTools" role="group" aria-label="Workspace tools">
+      <button id="rehearsal" hidden aria-haspopup="dialog">Agent rehearsal</button>
+      <button id="imports" aria-haspopup="dialog"><span data-icon="book"></span>Imported chats</button>
+      <button id="routing" hidden aria-haspopup="dialog"><span data-icon="layers"></span>API key routing</button>
+      <button id="privacy" aria-haspopup="dialog"><span data-icon="info"></span>Privacy &amp; data</button>
+      <button id="diagnostics" aria-haspopup="dialog"><span data-icon="info"></span>Local diagnostics</button>
+      <button id="studies"><span data-icon="book"></span>Case studies</button>
+    </div>
+    <div class="navfoot">
+      <button id="mode" title="Model settings" aria-haspopup="dialog">
+        <span data-icon="cpu"></span>
+        <span class="modeInfo"><span id="modeText" class="ellipsis"></span> <small id="modeHint">Model settings</small></span>
+        <span data-icon="settings"></span>
+      </button>
+    </div>
+  </nav>
+  <main>
+    <header>
+      <button id="menu" aria-controls="conversations" aria-label="Conversations" data-icon="menu"></button>
+      <div class="conversationTitle">
+        <h1 id="title">Flicker Chat</h1>
+        <span id="sample" hidden>Sample</span>
+      </div>
+      <div class="space"></div>
+      <div class="archiveCommand"><button id="archive" aria-label="Search archive" title="Search archive" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"><span data-icon="search"></span><span class="archiveLabel">Search archive</span></button><kbd aria-hidden="true"></kbd></div>
+      <button id="inspect" aria-controls="inspector" aria-label="Memory inspector" title="Memory inspector" data-icon="layers"></button>
+      <button id="remove" aria-label="Delete conversation" title="Delete conversation" data-icon="trash"></button>
+    </header>
+    <div class="timeline">
+      <div id="scroll"><section id="chat" tabindex="-1" aria-label="Conversation"></section></div>
+      <button id="latest" hidden aria-label="Jump to latest message" title="Jump to latest message" data-icon="down"></button>
+    </div>
+    <footer>
+      <div id="error" role="alert"></div>
+      <form>
+        <button id="attached" class="chip" type="button" hidden aria-label="Remove attached note from the next message"></button>
+        <button id="preserved" class="chip" type="button" hidden aria-label="Remove preserved passage from the next message"></button>
+        <div id="projectAttachments" aria-label="Files for the next message"></div>
+        <label class="visually-hidden" for="input">Message</label>
+        <textarea rows="1" id="input" aria-describedby="hint" aria-label="Message" placeholder="Message Flicker…" required></textarea>
+        <div class="actions">
+          <label class="pickerLabel"><span class="visually-hidden">Chat model</span><select id="chatModel" aria-label="Chat model"></select></label>
+          <label class="pickerLabel effortLabel" hidden><span aria-hidden="true">Effort</span><select id="chatEffort" aria-label="Reasoning effort"></select></label>
+          <button type="button" id="configure" aria-label="Model settings" aria-haspopup="dialog" title="Model settings"><span data-icon="settings"></span><span id="chosen">Model settings</span></button>
+          <div class="space"></div>
+          <button id="send" title="Send (Enter) · Shift+Enter for a new line" aria-label="Send message" disabled data-icon="up"></button>
+        </div>
+      </form>
+      <div id="hint" role="status"></div>
+      <div id="replyStatus" class="visually-hidden" role="status"></div>
+      <div class="subtle aiDisclosure">Model replies are AI-generated and can be wrong. Check important information.</div>
+    </footer>
+  </main>
+  <aside id="inspector" aria-label="Memory inspector">
+    <header>
+      <span data-icon="layers"></span><h2>Memory inspector</h2>
+      <div class="space"></div>
+      <button id="closePanel" aria-label="Close inspector" data-icon="close"></button>
+    </header>
+    <div id="memory"></div>
+  </aside>
+  <dialog aria-labelledby="dialogTitle">
+    <header><h2 id="dialogTitle"></h2><div class="space"></div><button id="dismiss" aria-label="Close" data-icon="close"></button></header>
+    <section id="details"></section>
+  </dialog>
+  <template id="archiveTemplate">
+    <section id="finder">
+      <div class="importNav"><button type="button" class="chip" id="archiveImports">Import or browse chats</button><button type="button" class="chip" id="archiveExport">Export current chat</button></div>
+      <form id="filters" autocomplete="off">
+        <div class="flex">
+          <input id="query" type="search" placeholder="Search words or phrases…" aria-label="Search saved text" autofocus>
+          <button class="correct">Search</button>
+        </div>
+        <div class="archiveOptions">
+          <label>Search in
+            <select id="scope" aria-describedby="scopeHelp">
+              <option value="thread">This conversation</option>
+              <option value="all">Personal chats except samples</option>
+            </select>
+          </label>
+          <label>Match
+            <select id="match"><option value="terms">Words</option><option value="literal">Literal text</option></select>
+          </label>
+          <label>Order
+            <select id="sort"><option value="relevance">Relevance</option><option value="newest">Newest first</option></select>
+          </label>
+        </div>
+        <div class="archiveOptions">
+          <label>From<input type="date" id="from"></label>
+          <label>Through<input type="date" id="through"></label>
+          <label class="undated"><input id="undated" type="checkbox"> Undated only</label>
+        </div>
+        <div class="subtle" id="scopeHelp">Explicit archive search only: searching the archive does not add results to your next message. Results stay in this search until you open a source.</div>
+        <div class="subtle" id="zone"></div>
+      </form>
+      <div id="searchStatus" role="status"></div>
+      <div id="results"></div>
+    </section>
+  </template>
+  <template id="configTemplate">
+    <form id="config" aria-labelledby="chatSettings" autocomplete="off">
+      <h3 id="chatSettings">Chat model</h3>
+      <p class="subtle sectionNote">Choose where replies are generated. Recall only keeps everything in this archive.</p>
+      <label>Provider
+        <select id="provider" aria-describedby="destination">
+          <option value="offline">Recall only</option>
+          <option value="local">Local · OpenAI-compatible</option>
+          <option value="openai">OpenAI</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="google">Google Gemini</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="xai">Grok</option>
+          <option value="groq">Groq</option>
+          <option value="together">Together AI</option>
+          <option value="mistral">Mistral</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </label>
+      <div id="destination" role="status" class="subtle"></div>
+      <div id="localFields" class="flex">
+        <label>Port on 127.0.0.1<input type="number" id="port" min="1" max="65535" value="1234"></label>
+        <button id="discover" type="button">Find models</button>
+      </div>
+      <label id="modelField">Model ID
+        <input id="model" list="available" autocomplete="off" spellcheck="false" maxlength="256">
+        <datalist id="available"></datalist>
+      </label>
+      <div id="authChoice" hidden>
+        <label>Authentication
+          <select id="authMethod"><option value="api_key">API key</option><option value="oauth">Provider sign-in</option></select>
+        </label>
+      </div>
+      <div id="keyFields">
+        <label id="keyField"><span id="keyLabel">API key</span>
+          <input type="password" id="credential" aria-describedby="keyNote" maxlength="4096" autocomplete="new-password" spellcheck="false">
+        </label>
+        <p class="subtle" id="keyNote">Keys stay in server memory for this browser session.</p>
+      </div>
+      <div id="oauthFields" hidden>
+        <p class="subtle" id="oauthNote"></p>
+        <div class="accountActions" id="connectedActions" hidden>
+          <button id="reconnectOAuth" type="button">Sign in again</button>
+          <button id="disconnectOAuth" type="button">Disconnect</button>
+        </div>
+        <div id="planFields" hidden>
+          <label>ChatGPT model
+            <select id="planModel" disabled aria-describedby="catalogStatus"></select>
+          </label>
+          <div id="catalogStatus" class="subtle" role="status"></div>
+          <div class="accountActions">
+            <button id="refreshModels" type="button">Refresh models</button>
+            <button id="checkModel" type="button" aria-describedby="checkNote" hidden>Test saved model</button>
+          </div>
+          <p id="checkNote" class="subtle" hidden>The test sends only “What is 2 + 3?” to OpenAI. It uses your plan or credits and saves no chat.</p>
+          <div id="checkStatus" role="status"></div>
+        </div>
+      </div>
+      <div id="limits">
+        <label>Context window<input id="context" type="number" placeholder="Unknown" min="2048"></label>
+        <label>Input target<input id="target" type="number" placeholder="Automatic" min="512"></label>
+        <label><span id="outputLabel">Max output</span><input id="output" type="number" min="64" required></label>
+      </div>
+      <div id="estimate" class="subtle"></div>
+      <details id="sampling">
+        <summary>Generation controls</summary>
+        <p class="subtle">Leave blank to use the server defaults. Unknown means the model may reject an override.</p>
+        <div id="overrides"></div>
+      </details>
+      <div id="configError" role="alert"></div>
+      <div class="flex"><span class="space"></span><button id="cancel" type="button">Cancel</button><button id="apply" aria-describedby="configError">Apply settings</button></div>
+    </form>
+    <form id="embeddingConfig" aria-labelledby="embeddingSettings" autocomplete="off">
+      <h3 id="embeddingSettings">Local embedding model</h3>
+      <p class="subtle sectionNote">Optional semantic recall, applied separately from chat settings.</p>
+      <label class="toggle"><input type="checkbox" id="embeddingEnabled" aria-describedby="embeddingHelp"> Enable semantic recall</label>
+      <div class="subtle" id="embeddingHelp">Apply separately from chat settings. Shared across tabs and conversations until Flicker Chat restarts. Searches send your query to the local embedding server. Indexing sends older turns and may resume queued work when enabled.</div>
+      <div id="embeddingFields" hidden>
+        <label>Model ID<input id="embeddingModel" spellcheck="false" maxlength="256" autocomplete="off"></label>
+        <label>Local port<input id="embeddingPort" type="number" min="1" max="65535" value="1234"></label>
+        <div id="embeddingDestination" class="subtle" role="status"></div>
+        <label>Input profile<select id="embeddingProfile"><option value="plain">Plain</option><option value="bge">BGE</option><option value="minilm">MiniLM</option><option value="e5">E5</option><option value="qwen3">Qwen3</option><option value="embeddinggemma">EmbeddingGemma</option></select></label>
+        <label>Model revision<input id="embeddingRevision" value="unversioned" maxlength="256"></label>
+        <label>Similarity threshold<input id="embeddingThreshold" aria-describedby="thresholdHelp" type="number" min="-1" max="1" step="any" value="0.50"></label>
+        <div class="subtle" id="thresholdHelp">Higher values admit fewer vector matches and may miss useful memories. Scores vary by model. Text search still runs, and 0.50 is an experimental starting point.</div>
+      </div>
+      <button type="submit" id="applyEmbedding">Apply embedding settings</button>
+      <div id="embeddingStatus" role="status"></div>
+      <details id="embeddingCalibration" hidden>
+        <summary>Calibrate using labeled examples</summary>
+        <p class="subtle">Provide JSON examples with distinct train and holdout queries and source text, each containing relevant and irrelevant pairs. Text is sent to the selected local embedding server and is not saved. This measures pairs, not complete answer accuracy.</p>
+        <label>Labeled examples (JSON)<textarea id="calibrationExamples" rows="7" spellcheck="false" placeholder='[{"split":"train","query":"Where is the map?","user":"The map is in the drawer.","relevant":true}]'></textarea></label>
+        <button type="button" id="calibrateEmbedding">Calculate threshold</button>
+        <button type="button" id="useCalibration" disabled>Use suggested threshold</button>
+        <div id="calibrationStatus" role="status"></div>
+      </details>
+    </form>
+  </template>
+</body>
+</html>

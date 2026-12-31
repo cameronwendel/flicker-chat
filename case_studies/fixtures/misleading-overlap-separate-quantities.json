@@ -1,0 +1,27 @@
+{
+  "id": "misleading-overlap-separate-quantities",
+  "category": "misleading-overlap",
+  "archive": [
+    [
+      "decoy",
+      "Marsh transect water temperature was 19 degrees.",
+      "Recorded."
+    ],
+    [
+      "match",
+      "Marsh transect soil temperature was 8 degrees.",
+      "Recorded."
+    ]
+  ],
+  "query": "What was the marsh transect soil temperature?",
+  "required": [
+    "match"
+  ],
+  "forbidden": [
+    "decoy"
+  ],
+  "answer": "8 degrees",
+  "wrong": [
+    "19 degrees"
+  ]
+}

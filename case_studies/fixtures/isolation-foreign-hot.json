@@ -1,0 +1,31 @@
+{
+  "id": "isolation-foreign-hot",
+  "category": "isolation",
+  "archive": [
+    [
+      "inside",
+      "The Spruce checkout PIN is 6042.",
+      "Recorded."
+    ]
+  ],
+  "query": "What is the Spruce checkout PIN?",
+  "required": [
+    "inside"
+  ],
+  "forbidden": [
+    "private"
+  ],
+  "answer": "6042",
+  "other_thread": [
+    [
+      "private",
+      "The Spruce checkout PIN is 7719.",
+      "Recorded."
+    ]
+  ],
+  "tail": 0,
+  "other_tail": 0,
+  "wrong": [
+    "7719"
+  ]
+}

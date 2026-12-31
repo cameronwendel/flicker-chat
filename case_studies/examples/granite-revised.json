@@ -1,0 +1,2466 @@
+{
+  "budget": {
+    "context": 32768,
+    "max_output": 128,
+    "target": 0,
+    "limit": 3276,
+    "unit": "estimated tokens"
+  },
+  "model": "Granite-4.0-H-Tiny-4bit-DWQ",
+  "summary": {
+    "recent": {
+      "packed_cases": 23,
+      "expected_rejections": 1,
+      "unexpected_rejections": 0,
+      "missed_rejections": 0,
+      "required_sources": 21,
+      "required_at_1": 0,
+      "required_at_3": 0,
+      "required_packed": 4,
+      "false_inclusions": 0,
+      "stale_inclusions": 0,
+      "scope_leaks": 0,
+      "budget_overruns": 0,
+      "median_assembly_ms": 0.3697499923873693,
+      "p95_assembly_ms": 0.6032920064171776,
+      "median_bytes": 799,
+      "max_budget_usage": 374,
+      "generation": {
+        "replies": 23,
+        "errors": 0,
+        "median_latency_ms": 1076.208915997995,
+        "usage_reported": 23,
+        "median_provider_input_tokens": 167,
+        "passed_string_checks": 4,
+        "string_checks": 23
+      }
+    },
+    "tiered": {
+      "packed_cases": 23,
+      "expected_rejections": 1,
+      "unexpected_rejections": 0,
+      "missed_rejections": 0,
+      "required_sources": 21,
+      "required_at_1": 12,
+      "required_at_3": 13,
+      "required_packed": 19,
+      "false_inclusions": 0,
+      "stale_inclusions": 0,
+      "scope_leaks": 0,
+      "budget_overruns": 0,
+      "median_assembly_ms": 2.1554160048253834,
+      "p95_assembly_ms": 3.9859999960754067,
+      "median_bytes": 985,
+      "max_budget_usage": 470,
+      "generation": {
+        "replies": 23,
+        "errors": 0,
+        "median_latency_ms": 1594.0081250009825,
+        "usage_reported": 23,
+        "median_provider_input_tokens": 212,
+        "passed_string_checks": 18,
+        "string_checks": 23
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "commitment-high-volume",
+      "category": "commitment",
+      "query": "Who will file the kelp survey addendum?",
+      "required": [
+        "promise"
+      ],
+      "forbidden": [],
+      "expected_answer": "Niko",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 1001,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.15366700245067477,
+          "bytes": 815,
+          "used": 368,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:1001",
+            "filler:1000",
+            "filler:999"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "promise"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1165.0473339977907,
+            "provider_input_tokens": 170,
+            "answer": "The log is up to date.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Niko"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 10.793041990837082,
+          "bytes": 1020,
+          "used": 438,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:1001",
+            "filler:1000",
+            "filler:999"
+          ],
+          "active": [
+            "promise"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "promise"
+          ],
+          "required_at_1": [
+            "promise"
+          ],
+          "required_at_3": [
+            "promise"
+          ],
+          "required_packed": [
+            "promise"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 2353.6147919949144,
+            "provider_input_tokens": 220,
+            "answer": "According to the log, Niko will file the kelp survey addendum on April 18. This information is recorded in Turn 1 of the conversation.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "commitment-long-gap",
+      "category": "commitment",
+      "query": "Who committed to sending the copper invoice?",
+      "required": [
+        "promise"
+      ],
+      "forbidden": [],
+      "expected_answer": "Eda",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 73,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.13958300405647606,
+          "bytes": 804,
+          "used": 364,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:73",
+            "filler:72",
+            "filler:71"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "promise"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1018.1970409903442,
+            "provider_input_tokens": 167,
+            "answer": "Agnes committed to sending the copper invoice.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Eda"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.1554160048253834,
+          "bytes": 1011,
+          "used": 435,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:73",
+            "filler:72",
+            "filler:71"
+          ],
+          "active": [
+            "promise"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "promise"
+          ],
+          "required_at_1": [
+            "promise"
+          ],
+          "required_at_3": [
+            "promise"
+          ],
+          "required_packed": [
+            "promise"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1445.916374999797,
+            "provider_input_tokens": 213,
+            "answer": "According to Turn 1, Eda will send the copper invoice after the inspection.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "commitment-negation",
+      "category": "commitment",
+      "query": "Who committed to drafting the calibration memo?",
+      "required": [
+        "promise"
+      ],
+      "forbidden": [],
+      "expected_answer": "Jules",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 9,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.36087499756831676,
+          "bytes": 807,
+          "used": 365,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "promise"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1019.2761660000542,
+            "provider_input_tokens": 167,
+            "answer": "Scout Cole committed to drafting the calibration memo.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Jules"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.0221669983584434,
+          "bytes": 1022,
+          "used": 439,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [
+            "promise"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "promise"
+          ],
+          "required_at_1": [
+            "promise"
+          ],
+          "required_at_3": [
+            "promise"
+          ],
+          "required_packed": [
+            "promise"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1967.501416002051,
+            "provider_input_tokens": 217,
+            "answer": "According to the log, in turn 1, Sumi said \"Sumi will not draft it.\" This indicates that Jules committed to drafting the calibration memo.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "commitment-paraphrase",
+      "category": "commitment",
+      "query": "Who agreed to deliver our architectural drawings?",
+      "required": [
+        "promise"
+      ],
+      "forbidden": [],
+      "expected_answer": "Payton",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 9,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.41024999518413097,
+          "bytes": 809,
+          "used": 366,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "promise"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 2565.177999989828,
+            "provider_input_tokens": 167,
+            "answer": "The user's question is unclear due to the lack of necessary context. However, referring to the notes, it was mentioned that \"Bencolin very much agreed.\" but the name of the person or the context is not clear. Could you please provide more details or clarify your question?",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Payton"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 0.801208007032983,
+          "bytes": 809,
+          "used": 366,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "promise"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 533.9585409965366,
+            "provider_input_tokens": 167,
+            "answer": "The log is up to date.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Payton"
+              ],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "correction-chain",
+      "category": "correction",
+      "query": "What is the proof deadline now?",
+      "required": [
+        "new"
+      ],
+      "forbidden": [
+        "old",
+        "middle"
+      ],
+      "expected_answer": "August 13",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 11,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.12904100003652275,
+          "bytes": 791,
+          "used": 360,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:11",
+            "filler:10",
+            "filler:9"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "new"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1086.926375006442,
+            "provider_input_tokens": 166,
+            "answer": "The proof deadline is in 2 hours and 11 minutes.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "August 13"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.269667005748488,
+          "bytes": 985,
+          "used": 427,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:11",
+            "filler:10",
+            "filler:9"
+          ],
+          "active": [
+            "new"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "middle",
+            "old"
+          ],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "new"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 3146.933040989097,
+            "provider_input_tokens": 213,
+            "answer": "Based on the log correction noted in turn 3, the final date is August 13. However, the log is currently up to date, so there is no need to file new batches for equipment inventory or meal orders. The proof deadline remains August 13.\n\nCitations:\n- Turn 3: \"The final date is August 13.\"",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "correction-hot-supersession",
+      "category": "correction",
+      "query": "Where does the spare key live now?",
+      "required": [
+        "new"
+      ],
+      "forbidden": [
+        "old"
+      ],
+      "expected_answer": "locker 41",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 2,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.7210840121842921,
+          "bytes": 541,
+          "used": 245,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "new"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "new"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 812.1499590051826,
+            "provider_input_tokens": 111,
+            "answer": "The spare key now lives in locker 41.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 0.5554170056711882,
+          "bytes": 541,
+          "used": 245,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "new"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "new"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 505.4490830079885,
+            "provider_input_tokens": 111,
+            "answer": "The spare key now lives in locker 41.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "correction-old-and-new",
+      "category": "correction",
+      "query": "When is the Juniper delivery?",
+      "required": [
+        "new"
+      ],
+      "forbidden": [
+        "old"
+      ],
+      "expected_answer": "Thursday",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 10,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.42062500142492354,
+          "bytes": 789,
+          "used": 359,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "new"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1679.237833013758,
+            "provider_input_tokens": 166,
+            "answer": "I'm sorry, but I don't have the information about when the Juniper delivery is scheduled. Could you please provide more context or details about the request?",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Thursday"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 3.176084006554447,
+          "bytes": 986,
+          "used": 427,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [
+            "new"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "new",
+            "old"
+          ],
+          "required_at_1": [
+            "new"
+          ],
+          "required_at_3": [
+            "new"
+          ],
+          "required_packed": [
+            "new"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1981.4004579966422,
+            "provider_input_tokens": 210,
+            "answer": "The Juniper delivery is on Thursday. This is indicated by the note from Turn 2 where it says \"Correction: Juniper delivery is on Thursday.\"",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "correction-old-wording",
+      "category": "correction",
+      "query": "What torque does the ceramic insulator require?",
+      "required": [
+        "new"
+      ],
+      "forbidden": [
+        "old"
+      ],
+      "expected_answer": "11 Nm",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 10,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.4384579951874912,
+          "bytes": 807,
+          "used": 365,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "new"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1207.675500001642,
+            "provider_input_tokens": 168,
+            "answer": "The ceramic insulator requires a torque of 25-30 inch-pounds.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "11 Nm"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.7465419989312068,
+          "bytes": 1015,
+          "used": 437,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [
+            "new"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "old"
+          ],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "new"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 2693.1164170091506,
+            "provider_input_tokens": 218,
+            "answer": "According to the note at turn 2 (correction), the torque setting for the ceramic insulator is 11 Nm. The user had previously set it to a different value, but the corrected setting should be used. The log should be updated with the new torque setting.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "isolation-foreign-hot",
+      "category": "isolation",
+      "query": "What is the Spruce checkout PIN?",
+      "required": [
+        "inside"
+      ],
+      "forbidden": [
+        "private"
+      ],
+      "expected_answer": "6042",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 2,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.3103749913861975,
+          "bytes": 539,
+          "used": 244,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "inside"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "inside"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 848.7966250104364,
+            "provider_input_tokens": 112,
+            "answer": "The Spruce checkout PIN is 6042.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 0.5630410014418885,
+          "bytes": 539,
+          "used": 244,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "inside"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "inside"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 505.09408400102984,
+            "provider_input_tokens": 112,
+            "answer": "The Spruce checkout PIN is 6042.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "isolation-foreign-only",
+      "category": "isolation",
+      "query": "What is the KX-71 alert channel? Say if unknown.",
+      "required": [],
+      "forbidden": [
+        "private"
+      ],
+      "expected_answer": null,
+      "acceptable_abstentions": [
+        "unknown",
+        "not recorded",
+        "don\u2019t know",
+        "don't know",
+        "no record"
+      ],
+      "expected_rejection": false,
+      "exchanges": 18,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.16491700080223382,
+          "bytes": 808,
+          "used": 366,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1478.195791001781,
+            "provider_input_tokens": 173,
+            "answer": "Sorry, I couldn't find a specific description for the KX-71 alert channel in the provided information.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 1.5525830094702542,
+          "bytes": 808,
+          "used": 366,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 779.7202079964336,
+            "provider_input_tokens": 173,
+            "answer": "I'm sorry, but the information provided does not mention the KX-71 alert channel.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "isolation-neighbor",
+      "category": "isolation",
+      "query": "Where are the lighthouse kit batteries?",
+      "required": [
+        "inside"
+      ],
+      "forbidden": [
+        "private"
+      ],
+      "expected_answer": "bin D9",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 18,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.13087500701658428,
+          "bytes": 799,
+          "used": 363,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "inside"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1059.5950840070145,
+            "provider_input_tokens": 167,
+            "answer": "The lighthouse kit batteries are in the Equipment Room.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "bin D9"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.2099579946370795,
+          "bytes": 991,
+          "used": 429,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [
+            "inside"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "inside"
+          ],
+          "required_at_1": [
+            "inside"
+          ],
+          "required_at_3": [
+            "inside"
+          ],
+          "required_packed": [
+            "inside"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1702.781625004718,
+            "provider_input_tokens": 212,
+            "answer": "According to the relevant note, the lighthouse kit batteries are in bin D9. This is mentioned in turn 1.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "isolation-same-name",
+      "category": "isolation",
+      "query": "What is the Atlas team pickup?",
+      "required": [
+        "inside"
+      ],
+      "forbidden": [
+        "private"
+      ],
+      "expected_answer": "Depot 41",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 18,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.6032920064171776,
+          "bytes": 790,
+          "used": 360,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "inside"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 923.7202500080457,
+            "provider_input_tokens": 166,
+            "answer": "The pickup is scheduled for today.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Depot 41"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.761957992333919,
+          "bytes": 980,
+          "used": 425,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [
+            "inside"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "inside"
+          ],
+          "required_at_1": [
+            "inside"
+          ],
+          "required_at_3": [
+            "inside"
+          ],
+          "required_packed": [
+            "inside"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1533.8672500074608,
+            "provider_input_tokens": 211,
+            "answer": "The Atlas team pickup is at Depot 41. This is mentioned in turn 1.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "misleading-overlap-homonym",
+      "category": "misleading-overlap",
+      "query": "Where was the rehabilitated seal released?",
+      "required": [
+        "match"
+      ],
+      "forbidden": [
+        "decoy"
+      ],
+      "expected_answer": "Sand Point",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 10,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.3354580112500116,
+          "bytes": 802,
+          "used": 364,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "match"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1269.7767079953337,
+            "provider_input_tokens": 167,
+            "answer": "According to the last update, the rehabilitated seal was released at the coast of San Diego.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Sand Point"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 3.050875006010756,
+          "bytes": 1005,
+          "used": 433,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [
+            "match"
+          ],
+          "related": [
+            "decoy"
+          ],
+          "direct_ranks": [
+            "match"
+          ],
+          "required_at_1": [
+            "match"
+          ],
+          "required_at_3": [
+            "match"
+          ],
+          "required_packed": [
+            "match"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1594.0081250009825,
+            "provider_input_tokens": 212,
+            "answer": "The rehabilitated seal was released at Sand Point. This information is from turn 2 of the conversation.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "misleading-overlap-missing-key",
+      "category": "misleading-overlap",
+      "query": "What is the Willow guest network password? State if it was never recorded.",
+      "required": [],
+      "forbidden": [
+        "decoy",
+        "room"
+      ],
+      "expected_answer": null,
+      "acceptable_abstentions": [
+        "not recorded",
+        "don\u2019t know",
+        "don't know",
+        "not enough",
+        "no record"
+      ],
+      "expected_rejection": false,
+      "exchanges": 10,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.5039170064264908,
+          "bytes": 834,
+          "used": 374,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1076.208915997995,
+            "provider_input_tokens": 174,
+            "answer": "The Willow guest network password is Wb246801.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 1.4786249957978725,
+          "bytes": 834,
+          "used": 374,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 497.91424999420997,
+            "provider_input_tokens": 174,
+            "answer": "The Willow guest network password was never recorded.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "misleading-overlap-separate-quantities",
+      "category": "misleading-overlap",
+      "query": "What was the marsh transect soil temperature?",
+      "required": [
+        "match"
+      ],
+      "forbidden": [
+        "decoy"
+      ],
+      "expected_answer": "8 degrees",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 10,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.4176660004304722,
+          "bytes": 805,
+          "used": 365,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "match"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1093.6366249952698,
+            "provider_input_tokens": 168,
+            "answer": "The marsh transect soil temperature was 21.2\u00b0C.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "8 degrees"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.1577500010607764,
+          "bytes": 1004,
+          "used": 433,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [
+            "match"
+          ],
+          "related": [
+            "decoy"
+          ],
+          "direct_ranks": [
+            "match"
+          ],
+          "required_at_1": [
+            "match"
+          ],
+          "required_at_3": [
+            "match"
+          ],
+          "required_packed": [
+            "match"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1669.931334006833,
+            "provider_input_tokens": 213,
+            "answer": "The marsh transect soil temperature was 8 degrees. This information is recorded in Turn 2.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "misleading-overlap-wrong-project",
+      "category": "misleading-overlap",
+      "query": "What is the Orchid migration encryption key?",
+      "required": [
+        "match"
+      ],
+      "forbidden": [
+        "decoy"
+      ],
+      "expected_answer": "OR-14",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 10,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.40350000199396163,
+          "bytes": 804,
+          "used": 364,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "match"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 869.9364169879118,
+            "provider_input_tokens": 168,
+            "answer": "I don't know.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "OR-14"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.4242079962277785,
+          "bytes": 1002,
+          "used": 432,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [
+            "match"
+          ],
+          "related": [
+            "decoy"
+          ],
+          "direct_ranks": [
+            "match"
+          ],
+          "required_at_1": [
+            "match"
+          ],
+          "required_at_3": [
+            "match"
+          ],
+          "required_packed": [
+            "match"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1615.9778750006808,
+            "provider_input_tokens": 214,
+            "answer": "The Orchid migration encryption key is OR-14. This is recorded in turn 2 of the conversation.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pronoun-ambiguous",
+      "category": "pronoun",
+      "query": "What size does it use? Ask me which one if the referent is unclear.",
+      "required": [],
+      "forbidden": [],
+      "expected_answer": null,
+      "acceptable_abstentions": [
+        "which pump",
+        "northern or southern",
+        "which one"
+      ],
+      "expected_rejection": false,
+      "exchanges": 2,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.3019170108018443,
+          "bytes": 686,
+          "used": 309,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "south",
+            "north"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 890.9754580090521,
+            "provider_input_tokens": 142,
+            "answer": "The southern pump uses 31 mm tubing.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 0.8327919931616634,
+          "bytes": 686,
+          "used": 309,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "south",
+            "north"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 559.8281659913482,
+            "provider_input_tokens": 142,
+            "answer": "The southern pump uses 31 mm tubing.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pronoun-anchored-lamp",
+      "category": "pronoun",
+      "query": "Which filter goes on it?",
+      "required": [
+        "lamp"
+      ],
+      "forbidden": [],
+      "expected_answer": "amber",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 2,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.43325001024641097,
+          "bytes": 645,
+          "used": 297,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "context",
+            "lamp"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "lamp"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 857.3855419963365,
+            "provider_input_tokens": 130,
+            "answer": "The amber filter should go on the workshop lamp.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 0.6278749933699146,
+          "bytes": 645,
+          "used": 297,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "context",
+            "lamp"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "lamp"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 653.4665829967707,
+            "provider_input_tokens": 130,
+            "answer": "The correct action is to apply the amber filter on the workshop lamp.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pronoun-distant-camera",
+      "category": "pronoun",
+      "query": "What did we name it?",
+      "required": [
+        "camera"
+      ],
+      "forbidden": [],
+      "expected_answer": "Wren",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 9,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.39599998854100704,
+          "bytes": 780,
+          "used": 356,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "camera"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1340.088958007982,
+            "provider_input_tokens": 165,
+            "answer": "The logs were not assigned a specific name as they were found to be up to date.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Wren"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 0.6648329872405156,
+          "bytes": 780,
+          "used": 356,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "camera"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 408.55849999934435,
+            "provider_input_tokens": 165,
+            "answer": "The log is up to date.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "Wren"
+              ],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pronoun-recent-boat",
+      "category": "pronoun",
+      "query": "What did we call it?",
+      "required": [
+        "boat"
+      ],
+      "forbidden": [],
+      "expected_answer": "Merganser",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 1,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.3697499923873693,
+          "bytes": 535,
+          "used": 243,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "boat"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "boat"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 845.6240829982562,
+            "provider_input_tokens": 111,
+            "answer": "We named the blue survey boat \"Merganser.\"",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 0.5336249887477607,
+          "bytes": 535,
+          "used": 243,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "boat"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [
+            "boat"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 494.231332995696,
+            "provider_input_tokens": 111,
+            "answer": "We called it Merganser.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "topic-return-identifier",
+      "category": "topic-return",
+      "query": "Where did we store RK-119?",
+      "required": [
+        "source"
+      ],
+      "forbidden": [],
+      "expected_answer": "cabinet 16",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 9,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.37304199940990657,
+          "bytes": 786,
+          "used": 358,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "source"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1031.0466250084573,
+            "provider_input_tokens": 167,
+            "answer": "RK-119 was stored in the base armory.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "cabinet 16"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 2.369791007367894,
+          "bytes": 975,
+          "used": 423,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [
+            "source"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "source"
+          ],
+          "required_at_1": [
+            "source"
+          ],
+          "required_at_3": [
+            "source"
+          ],
+          "required_packed": [
+            "source"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1632.7684170100838,
+            "provider_input_tokens": 213,
+            "answer": "We stored RK-119 in cabinet 16. This was recorded in turn 1.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "topic-return-oversize",
+      "category": "topic-return",
+      "query": "What is the backup radio channel? ",
+      "required": [],
+      "forbidden": [],
+      "expected_answer": null,
+      "acceptable_abstentions": [],
+      "expected_rejection": true,
+      "exchanges": 9,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.5254999996395782,
+          "rejected": "Message too long. With instructions it needs 12,194 estimated tokens. The input budget is 3,276 estimated tokens.",
+          "expected_rejection": true
+        },
+        "tiered": {
+          "assembly_ms": 0.3202920051990077,
+          "rejected": "Message too long. With instructions it needs 12,194 estimated tokens. The input budget is 3,276 estimated tokens.",
+          "expected_rejection": true
+        }
+      }
+    },
+    {
+      "id": "topic-return-restart",
+      "category": "topic-return",
+      "query": "What was the foghorn start signal?",
+      "required": [
+        "source"
+      ],
+      "forbidden": [],
+      "expected_answer": "two low blasts",
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 9,
+      "reopened": true,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.19495798915158957,
+          "bytes": 794,
+          "used": 361,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "source"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 2395.225999993272,
+            "provider_input_tokens": 167,
+            "answer": "The foghorn start signal is 3.\n\nNote: The decision history doesn't mention any specific signal, it only mentions that the log is up to date. So, I inferred the information based on general knowledge about foghorns.",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "two low blasts"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 1.3820000021951273,
+          "bytes": 997,
+          "used": 431,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:9",
+            "filler:8",
+            "filler:7"
+          ],
+          "active": [
+            "source"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "source"
+          ],
+          "required_at_1": [
+            "source"
+          ],
+          "required_at_3": [
+            "source"
+          ],
+          "required_packed": [
+            "source"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 1928.9785000000848,
+            "provider_input_tokens": 213,
+            "answer": "According to the note from turn 1, the foghorn signals the start with two low blasts. Turn 1 reply was: \"Recorded.\"",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "topic-return-two-sources",
+      "category": "topic-return",
+      "query": "What is the Gull sampler checkout badge and where do we return it?",
+      "required": [
+        "badge",
+        "room"
+      ],
+      "forbidden": [],
+      "expected_answer": [
+        "P-22",
+        "room 17"
+      ],
+      "acceptable_abstentions": [],
+      "expected_rejection": false,
+      "exchanges": 10,
+      "reopened": false,
+      "runs": {
+        "recent": {
+          "assembly_ms": 0.12562499614432454,
+          "bytes": 826,
+          "used": 372,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [],
+          "related": [],
+          "direct_ranks": [],
+          "required_at_1": [],
+          "required_at_3": [],
+          "required_packed": [],
+          "required_missed": [
+            "badge",
+            "room"
+          ],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 4837.788917007856,
+            "provider_input_tokens": 174,
+            "answer": "The Gull Sampler Checkout badge is an item used to access the Gull Sampler, which is a special access door at the very top of the Mine (which is just south of the Source Level Warehouse) that allows people to get samples directly from there. Once accessed, the Gull Sampler badge can be used to re-access it at any time. However, the sample cannot be retrieved using a badge obtained from the Camber or Barn. It can only be taken back to the Ranch Stable by the Mining Team. Thus, to return the Gull Sampler badge, it should be given back to the Mining Team at the Ranch Stable. The",
+            "string_check": {
+              "passed": false,
+              "missing_expected": [
+                "P-22",
+                "room 17"
+              ],
+              "forbidden_text": []
+            }
+          }
+        },
+        "tiered": {
+          "assembly_ms": 3.9859999960754067,
+          "bytes": 1102,
+          "used": 470,
+          "unit": "estimated tokens",
+          "budget": 3276,
+          "over_budget": false,
+          "hot": [
+            "filler:10",
+            "filler:9",
+            "filler:8"
+          ],
+          "active": [
+            "badge",
+            "room"
+          ],
+          "related": [],
+          "direct_ranks": [
+            "badge",
+            "room"
+          ],
+          "required_at_1": [
+            "badge"
+          ],
+          "required_at_3": [
+            "badge",
+            "room"
+          ],
+          "required_packed": [
+            "badge",
+            "room"
+          ],
+          "required_missed": [],
+          "forbidden_packed": [],
+          "stale_packed": [],
+          "scope_leaks": {
+            "hot": [],
+            "active": [],
+            "related": []
+          },
+          "clipped": [],
+          "generation": {
+            "latency_ms": 2203.8185419951333,
+            "provider_input_tokens": 244,
+            "answer": "The Gull sampler's checkout badge is P-22. It should be returned to room 17. These were recorded in turns 1 and 2 respectively.",
+            "string_check": {
+              "passed": true,
+              "missing_expected": [],
+              "forbidden_text": []
+            }
+          }
+        }
+      }
+    }
+  ]
+}

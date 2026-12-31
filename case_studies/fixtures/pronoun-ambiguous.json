@@ -1,0 +1,26 @@
+{
+  "id": "pronoun-ambiguous",
+  "category": "pronoun",
+  "archive": [
+    [
+      "north",
+      "The northern pump uses 25 mm tubing.",
+      "Recorded."
+    ],
+    [
+      "south",
+      "The southern pump uses 31 mm tubing.",
+      "Recorded."
+    ]
+  ],
+  "query": "What size does it use? Ask me which one if the referent is unclear.",
+  "required": [],
+  "forbidden": [],
+  "answer": null,
+  "tail": 0,
+  "abstain": [
+    "which pump",
+    "northern or southern",
+    "which one"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "topic-return-two-sources",
+  "category": "topic-return",
+  "archive": [
+    [
+      "badge",
+      "The Gull sampler’s checkout badge is P-22.",
+      "Recorded."
+    ],
+    [
+      "room",
+      "Return the Gull sampler to room 17.",
+      "Recorded."
+    ]
+  ],
+  "query": "What is the Gull sampler checkout badge and where do we return it?",
+  "required": [
+    "badge",
+    "room"
+  ],
+  "forbidden": [],
+  "answer": [
+    "P-22",
+    "room 17"
+  ]
+}

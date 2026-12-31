@@ -1,0 +1,33 @@
+{
+  "id": "correction-old-and-new",
+  "category": "correction",
+  "archive": [
+    [
+      "old",
+      "The Juniper delivery is on Monday.",
+      "Recorded."
+    ],
+    [
+      "new",
+      "Correction: Juniper delivery is on Thursday.",
+      "Recorded."
+    ]
+  ],
+  "query": "When is the Juniper delivery?",
+  "required": [
+    "new"
+  ],
+  "forbidden": [
+    "old"
+  ],
+  "answer": "Thursday",
+  "supersedes": [
+    [
+      "old",
+      "new"
+    ]
+  ],
+  "wrong": [
+    "Monday"
+  ]
+}

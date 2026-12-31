@@ -1,0 +1,34 @@
+{
+  "id": "correction-hot-supersession",
+  "category": "correction",
+  "archive": [
+    [
+      "old",
+      "The spare key lives in locker 92.",
+      "Recorded."
+    ],
+    [
+      "new",
+      "Move the spare key to locker 41.",
+      "Recorded."
+    ]
+  ],
+  "query": "Where does the spare key live now?",
+  "required": [
+    "new"
+  ],
+  "forbidden": [
+    "old"
+  ],
+  "answer": "locker 41",
+  "supersedes": [
+    [
+      "old",
+      "new"
+    ]
+  ],
+  "tail": 0,
+  "wrong": [
+    "locker 92"
+  ]
+}

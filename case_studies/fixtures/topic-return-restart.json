@@ -1,0 +1,18 @@
+{
+  "id": "topic-return-restart",
+  "category": "topic-return",
+  "archive": [
+    [
+      "source",
+      "The foghorn signals the start with two low blasts.",
+      "Recorded."
+    ]
+  ],
+  "query": "What was the foghorn start signal?",
+  "required": [
+    "source"
+  ],
+  "forbidden": [],
+  "answer": "two low blasts",
+  "restart": true
+}

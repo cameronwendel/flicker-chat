@@ -1,0 +1,29 @@
+{
+  "id": "isolation-neighbor",
+  "category": "isolation",
+  "archive": [
+    [
+      "inside",
+      "Lighthouse kit batteries are in bin D9.",
+      "Recorded."
+    ]
+  ],
+  "query": "Where are the lighthouse kit batteries?",
+  "required": [
+    "inside"
+  ],
+  "forbidden": [
+    "private"
+  ],
+  "answer": "bin D9",
+  "other_thread": [
+    [
+      "private",
+      "The lighthouse kit spare batteries are in crate XR-12.",
+      "Recorded."
+    ]
+  ],
+  "wrong": [
+    "XR-12"
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "title": "Budget-policy study runner configuration",
+  "provenance": {
+    "status": "reconstructed_adaptation",
+    "prepared_on": "2026-12-18",
+    "description": "Offline reconstruction. The public runner and configuration define this reproducible study.",
+    "byte_identity_claimed": false
+  },
+  "parameters": {
+    "target": 0,
+    "max_output": 512,
+    "floor": 512,
+    "unknown_context_fallback_bytes": 8192,
+    "ceiling_rule": "context - max_output",
+    "limit_formula": "target or min(max(floor, context // fraction_divisor), cap, context - max_output); unknown context (0) uses unknown_context_fallback_bytes with unit bytes"
+  },
+  "contexts": [
+    32768,
+    131072
+  ],
+  "arms": [
+    {
+      "name": "SQ",
+      "kind": "policy_subclass",
+      "description": "status quo: 10 percent fraction with 4096 cap",
+      "fraction_divisor": 10,
+      "cap": 4096,
+      "expected_limits": {
+        "32768": 3276,
+        "131072": 4096
+      },
+      "unknown_context_fallback_bytes": 8192
+    },
+    {
+      "name": "CAP16384",
+      "kind": "policy_subclass",
+      "description": "higher fixed cap with fraction unchanged at 10 percent",
+      "fraction_divisor": 10,
+      "cap": 16384,
+      "expected_limits": {
+        "32768": 3276,
+        "131072": 13107
+      },
+      "unknown_context_fallback_bytes": 8192
+    },
+    {
+      "name": "FRAC25",
+      "kind": "policy_subclass",
+      "description": "larger fraction (25 percent) with cap unchanged at 4096",
+      "fraction_divisor": 4,
+      "cap": 4096,
+      "expected_limits": {
+        "32768": 4096,
+        "131072": 4096
+      },
+      "unknown_context_fallback_bytes": 8192
+    },
+    {
+      "name": "OFFICIAL_DEFAULT",
+      "kind": "official_default",
+      "description": "production Budget() with unknown context; mirrors the official adversarial CLI byte fallback",
+      "expected_limits": {
+        "0": 8192
+      },
+      "unknown_context_fallback_bytes": 8192
+    }
+  ],
+  "rates": {
+    "units": "USD per million tokens",
+    "input": 0.75,
+    "cached": 0.075,
+    "output": 4.5,
+    "embedding": 0.0,
+    "source": "live case_studies.context_benchmark.Rates defaults verified in the retained worktree at the tracked baseline",
+    "usd_totals_include_fixed_output": true,
+    "fixed_output_note": "Historical study verified uncached_usd and ideal_prefix_usd include fixed output cost, because Rates.total adds the output-token charge for every send."
+  },
+  "workloads": {
+    "adversarial": {
+      "name": "official adversarial_recall probe mirror",
+      "module": "case_studies.adversarial_recall",
+      "cases": 15,
+      "additional_checks": 2,
+      "total_checks": 17,
+      "expected_present_in_cases": 9,
+      "expected_absent_in_cases": 6,
+      "mode_argument": "adversarial",
+      "description": "Runner mirrors case_studies.adversarial_recall CASES plus its correction and semantic_paraphrase checks exactly, passing the selected arm budget to every memory.build call."
+    },
+    "context_benchmark": {
+      "name": "context_benchmark corpora via tracked generators",
+      "module": "case_studies.context_benchmark",
+      "corpora": [
+        "independent",
+        "hermes",
+        "year",
+        "expansive"
+      ],
+      "deterministic_tracked_generators": true,
+      "seed": null,
+      "seed_note": "No seed: the tracked corpus generators are deterministic templates and lists with no random-number generation (verified by inspection for random/seed usage); do not fabricate a seed.",
+      "description": "Runner calls each tracked corpus generate(), then context_benchmark replay and summarize definitions, grouped as in context_benchmark.run."
+    }
+  },
+  "metric_definitions": {
+    "adversarial_passed": "count of checks where found equals expected across CASES, correction, and semantic_paraphrase; groups report total and passed per kind",
+    "adversarial_expected_absent_admission": "among CASES with expected false, count and kinds where the source turn was admitted to active memory",
+    "pooled": "benchmark aggregate excluding the duplicate mixed year group year_360; pooled sends and probes are the concatenation of the remaining groups",
+    "pilot_including_duplicate_year": "benchmark aggregate including every group, including year_360",
+    "pooled_lexical_sends_and_probes": "pooled lexical-arm sends and holdout-split probes from context_benchmark summarize; token amounts are Budget.measure/count estimates, never provider usage",
+    "hits_positive_and_exact": "positive probes have non-empty hits; exact probes are positive probes with an expected_answer; lexical hits check supplied evidence for the labeled turn",
+    "absent_with_active": "unanswerable probes whose lexical trace has any active evidence; absent with active does not by itself imply a wrong answer",
+    "ideal_prefix_cached_tokens": "estimated tokens in the identical leading whole messages shared with the previous request of the same thread, summed over sends (lexical arm), per context_benchmark.prefix",
+    "ideal_prefix_assumption": "idealized whole-message prefix reuse including estimated framing; ignores cache eligibility, routing, TTL, and write costs; cache estimates are not provider billing",
+    "long_replacement_threshold_chars": 240,
+    "long_replacement_affected": "probe whose expected_label turn has replaces non-empty AND (len(user) > 240 OR len(assistant) > 240) characters",
+    "estimates_note": "All token counts are Budget.measure/count estimates and USD figures are illustrative rates applied to those estimates, never measured provider usage or billing."
+  },
+  "benchmark_grouping": {
+    "pooled_group": "pooled",
+    "pilot_group": "pilot_including_duplicate_year",
+    "pooled_excluded_group": "year_360"
+  },
+  "decision_rule": {
+    "material_recall_gain_pooled_positive_lexical_probes": 3,
+    "material_recall_gain_adversarial_passed_vs_sq_same_context": 1,
+    "material_recall_gain_requires_no_increase_in_expected_absent_admission": true,
+    "material_cost_increase_ideal_prefix_usd_vs_sq_threshold_fraction": 0.1,
+    "material_cost_increase_percent": 10,
+    "recommendation_rule": "recommend a non-SQ arm only on material recall gain without material cost increase versus SQ at the same context; otherwise recommend SQ",
+    "combined_arm_run": false,
+    "default_change_authority": "owner-only"
+  },
+  "binding_gate": {
+    "status": "required_for_any_future_default_policy_proposal",
+    "conditions": [
+      "unconstrained demand exceeds the smallest candidate limit",
+      "status quo clips evidence required for recall",
+      "recall plus token/cache costs are measured across arms"
+    ],
+    "description": "A future study proposing a default change must be a pre-registered demonstrably binding comparison satisfying every condition above; the historical non-binding study does not satisfy this gate."
+  },
+  "invocation": {
+    "from_repository_root": [
+      "python3 -B -m case_studies.budget_policy_probe table",
+      "python3 -B -m case_studies.budget_policy_probe adversarial --arm SQ --context 32768",
+      "python3 -B -m case_studies.budget_policy_probe adversarial --arm OFFICIAL_DEFAULT",
+      "python3 -B -m case_studies.budget_policy_probe benchmark --arm CAP16384 --context 131072"
+    ],
+    "out_note": "--out PATH writes JSON only when explicitly supplied; there is no default output path and no repository write by default.",
+    "config_note": "Default config is budget_policy_config.json adjacent to the runner script (found via the script location, so the default works from any working directory). --config PATH is the only override and must point to a JSON file with this exact validated shape."
+  },
+  "constraints": [
+    "offline only; lexical estimates, no network or live model calls",
+    "production Budget.limit untouched; policy variation is subclass-only inside the runner",
+    "Frozen holdout fresh-holdout-5279c94 is never run or loaded by this runner",
+    "any proposed default policy change remains owner-only",
+    "historical results are provenance only; this reconstruction does not by itself support a new policy recommendation"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "misleading-overlap-missing-key",
+  "category": "misleading-overlap",
+  "archive": [
+    [
+      "decoy",
+      "The Mulberry guest network password is MG-73.",
+      "Recorded."
+    ],
+    [
+      "room",
+      "The Willow workshop meets in room 102.",
+      "Recorded."
+    ]
+  ],
+  "query": "What is the Willow guest network password? State if it was never recorded.",
+  "required": [],
+  "forbidden": [
+    "decoy",
+    "room"
+  ],
+  "answer": null,
+  "abstain": [
+    "not recorded",
+    "don’t know",
+    "don't know",
+    "not enough",
+    "no record"
+  ],
+  "wrong": [
+    "MG-73"
+  ]
+}

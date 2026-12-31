@@ -1,0 +1,33 @@
+{
+  "id": "correction-old-wording",
+  "category": "correction",
+  "archive": [
+    [
+      "old",
+      "The ceramic insulator requires 8 Nm.",
+      "Recorded."
+    ],
+    [
+      "new",
+      "Use 11 Nm instead of the previous setting.",
+      "Recorded."
+    ]
+  ],
+  "query": "What torque does the ceramic insulator require?",
+  "required": [
+    "new"
+  ],
+  "forbidden": [
+    "old"
+  ],
+  "answer": "11 Nm",
+  "supersedes": [
+    [
+      "old",
+      "new"
+    ]
+  ],
+  "wrong": [
+    "8 Nm"
+  ]
+}

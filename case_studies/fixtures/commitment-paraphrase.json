@@ -1,0 +1,17 @@
+{
+  "id": "commitment-paraphrase",
+  "category": "commitment",
+  "archive": [
+    [
+      "promise",
+      "Payton promised to courier the blueprints.",
+      "Recorded."
+    ]
+  ],
+  "query": "Who agreed to deliver our architectural drawings?",
+  "required": [
+    "promise"
+  ],
+  "forbidden": [],
+  "answer": "Payton"
+}

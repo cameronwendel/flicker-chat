@@ -1,0 +1,374 @@
+// Optional, synthetic browser check. See docs/accessibility.md for setup.
+const { chromium, webkit } = require('playwright');
+const fs = require('node:fs');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const script = `
+from flicker_chat import __main__ as app, providers
+import json
+
+class Mock:
+    status = 200
+
+    def __init__(self, target, *args, **kwargs):
+        self.target = target
+
+    def request(self, method, path, body, headers):
+        data = json.loads(body)
+        self.effort = data.get("reasoning_effort", data.get("reasoning", {}).get("effort", "default"))
+
+    def getresponse(self):
+        return self
+
+    def getheader(self, name):
+        return None
+
+    def read(self, n):
+        if self.target == "api.anthropic.com":
+            return json.dumps({
+                "content": [{"type": "text", "text": "Synthetic project response"}],
+                "usage": {"input_tokens": 23, "output_tokens": 12},
+                "stop_reason": "end_turn"
+            }).encode()
+        return json.dumps({
+            "choices": [{"message": {"content": "Mock reply via " + self.target + " effort " + self.effort}}],
+            "usage": {"prompt_tokens": 23, "completion_tokens": 12, "total_tokens": 35}
+        }).encode()
+
+    def close(self):
+        pass
+
+providers.model_connection = Mock
+app.oauth.drivers = lambda: {}
+app.main()
+`;
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flicker-accessibility-'));
+  const server = spawn(
+    'python3',
+    ['-u', '-c', script, '--port', '0', '--db', path.join(dir, 'archive.sqlite3')],
+    {
+      cwd: path.resolve(__dirname, '..'),
+      stdio: ['ignore', 'pipe', 'inherit'],
+      env: { PATH: process.env.PATH, HOME: dir },
+    },
+  );
+  const closed = new Promise((resolve) => server.once('close', resolve));
+  let browser;
+  try {
+    const line = await Promise.race([
+      once(server.stdout, 'data'),
+      closed.then(() => {
+        throw new Error('Flicker exited before startup');
+      }),
+    ]);
+    const url = String(line[0]).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+    const useWebKit = process.env.FLICKER_CHECK_BROWSER === 'webkit';
+    browser = await (useWebKit ? webkit : chromium).launch({
+      executablePath: useWebKit ? undefined : process.env.CHROME_PATH,
+      headless: true,
+    });
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 840 },
+      reducedMotion: 'reduce',
+    });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('dialog', (d) => d.dismiss());
+    await page.route('**/*', (route) =>
+      route
+        .request()
+        .url()
+        .startsWith(url + '/')
+        ? route.continue()
+        : route.abort(),
+    );
+    await page.addInitScript({ path: require.resolve('axe-core/axe.min.js') });
+    const click = async (text) => page.getByRole('button', { name: text, exact: true }).click();
+    const active = () => page.evaluate(() => document.activeElement.id);
+    async function audit(label) {
+      const scan = await page.evaluate(async () => {
+        const out = await axe.run(document, {
+          runOnly: {
+            type: 'tag',
+            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+          },
+        });
+        return out.violations.map((v) => [
+          v.id,
+          v.nodes.length,
+          v.nodes.slice(0, 4).map((n) => n.target.join(';')),
+          v.nodes[0].failureSummary?.slice(0, 186),
+        ]);
+      });
+      const overflow = await page.evaluate(() =>
+        ['main', 'nav', '#details', 'footer', 'dialog', '#chat', '#memory'].filter((q) => {
+          const el = document.querySelector(q);
+          return el.clientWidth && el.scrollWidth > el.clientWidth + 2;
+        }),
+      );
+      const hiddenFocus = await page.evaluate(() => {
+        const d = document.querySelector('dialog'),
+          f = document.activeElement;
+        if (!d.open) return false;
+        const a = f.getBoundingClientRect(),
+          b = d.getBoundingClientRect();
+        return a.bottom < b.top || a.top > b.bottom;
+      });
+      console.log(label, JSON.stringify(scan), 'overflow', overflow, 'hiddenFocus', hiddenFocus);
+      if (hiddenFocus || scan.length || overflow.length) errors.push('Check: ' + label);
+    }
+    await page.goto(url);
+    await page.waitForSelector('#threads button');
+    await audit('home');
+    await page.click('#diagnostics');
+    await audit('diagnostics');
+    await page.keyboard.press('Escape');
+    await page.click('#configure');
+    await audit('settings');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    await page.waitForSelector('#query:visible');
+    await audit('archive');
+    await page.keyboard.press('Escape');
+    assert.equal(await active(), 'archive');
+    await page.click('#privacy');
+    await page.waitForSelector('.privacySelect select');
+    await audit('privacy');
+    await page.keyboard.press('Escape');
+    await page.click('#imports');
+    await click('Import chats');
+    await audit('import');
+    await page.keyboard.press('Escape');
+    await page.click('#new');
+    await page.waitForSelector('#input:enabled');
+    await audit('welcome');
+    const importFromWelcome = page.locator('.welcomeActions').getByRole('button', { name: 'Import chats' });
+    await importFromWelcome.click();
+    await page.waitForSelector('.importsPanel:visible');
+    await page.keyboard.press('Escape');
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await audit('dark-welcome');
+    await page.click('#configure');
+    assert.equal(await page.locator('#limits').isVisible(), false);
+    assert.equal(await page.locator('#embeddingFields').isVisible(), false);
+    await audit('dark-settings');
+    await page.locator('#embeddingEnabled').check();
+    assert.equal(await page.locator('#embeddingFields').isVisible(), true);
+    await audit('dark-embedding-settings');
+    await page.keyboard.press('Escape');
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    assert.equal(await page.locator('#chatEffort').isVisible(), false);
+    const model = page.locator('#chatModel');
+    const effort = page.locator('#chatEffort');
+    const choose = async (field, value) => {
+      await field.focus();
+      await field.selectOption(value);
+      await page.waitForFunction(
+        ([id, value]) => {
+          const node = document.getElementById(id);
+          return !node.disabled && node.value === value;
+        },
+        [await field.getAttribute('id'), value],
+      );
+      assert.equal(await active(), await field.getAttribute('id'));
+    };
+    await model.selectOption('adaptive');
+    assert.equal(await page.getByLabel('Routing mode').inputValue(), 'adaptive');
+    await audit('pool');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await audit('narrow');
+    await page.getByLabel('Routing mode').selectOption('round_robin');
+    await page.locator('.routingRoute select').nth(1).selectOption('openrouter');
+    for (let i = 0; i < 2; i++) {
+      await page
+        .locator('.routingRoute input[type=text]')
+        .nth(i)
+        .fill('mock' + i);
+      await page
+        .locator('.routingRoute input[type=password]')
+        .nth(i)
+        .fill('synthetic-key-' + i);
+    }
+    await page.locator('.routingConsent input').check();
+    await click('Enable routing');
+    await page.waitForSelector('.routingSummary');
+    await audit('enabled');
+    await page.keyboard.press('Escape');
+    for (const [i, host] of ['api.openai.com', 'openrouter.ai', 'api.openai.com'].entries()) {
+      await page.fill('#input', 'test ' + i);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((n) => document.querySelectorAll('.turnLink').length === n, i + 1);
+      assert(
+        (await page.locator('#chat .exchange').last().innerText()).includes(
+          'Mock reply via ' + host,
+        ),
+      );
+    }
+    await audit('mobile-chat');
+    await page.click('#menu');
+    assert.equal(await active(), 'closeNav');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await active(), 'mode');
+    await page.keyboard.press('Tab');
+    assert.equal(await active(), 'closeNav');
+    await page.keyboard.press('Escape');
+    assert.equal(await active(), 'menu');
+    await page.click('#menu');
+    await page.click('#routing');
+    await page.waitForSelector('.routingSummary');
+    for (const [i, tokens] of [70, 35].entries())
+      assert(
+        (await page.locator('.routingSummaryItem').nth(i).innerText()).includes(
+          tokens + ' reported tokens',
+        ),
+      );
+    await page.locator('.routingSummaryItem .routingMember input').nth(1).uncheck();
+    await click('Save automatic routing models');
+    await page.waitForFunction(() =>
+      document.querySelector('#chatModel').innerText.includes('manual only'),
+    );
+    await page.keyboard.press('Escape');
+    await page.fill('#input', 'draft selection');
+    await choose(model, 'adaptive');
+    await choose(effort, 'high');
+    assert.equal(await page.inputValue('#input'), 'draft selection');
+    await audit('adaptive');
+    const sendCheck = async (number, host) => {
+      await page.fill('#input', 'selection test ' + number);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(
+        (n) => document.querySelectorAll('#chat .exchange').length === n,
+        number,
+      );
+      assert(
+        (await page.locator('#chat .exchange').last().innerText()).includes(
+          'Mock reply via ' + host + ' effort high',
+        ),
+      );
+    };
+    await sendCheck(4, 'api.openai.com');
+    await choose(model, 'manual:1');
+    await sendCheck(5, 'openrouter.ai');
+    await sendCheck(6, 'openrouter.ai');
+    await page.setViewportSize({ width: 1360, height: 840 });
+    await audit('manual');
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await audit('dark-chat');
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await choose(model, 'round_robin');
+    await sendCheck(7, 'api.openai.com');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await model.selectOption('settings');
+    await page.waitForSelector('.routingSummary');
+    await click('Local embedding settings');
+    assert.equal(await page.locator('#config').isVisible(), false);
+    await audit('embedding');
+    await page.keyboard.press('Escape');
+    await model.selectOption('settings');
+    await click('Disable routing');
+    await page.waitForSelector('.routingForm');
+    await page.keyboard.press('Escape');
+    await page.click('#inspect');
+    await audit('inspector');
+    await page.keyboard.press('Escape');
+    assert.equal(await active(), 'inspect');
+    await page.click('#configure');
+    await audit('mobile-settings');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 320, height: 256 });
+    await audit('zoom');
+    assert(await page.locator('.timeline').evaluate((n) => n.clientHeight > 100));
+    if (!useWebKit) {
+      await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.click('#menu');
+      await audit('contrast');
+      await page.keyboard.press('Escape');
+      await page.emulateMedia({ forcedColors: 'none' });
+    }
+    await page.setViewportSize({ width: 1360, height: 840 });
+    await page.click('#new');
+    await page.waitForSelector('#input:enabled');
+    await model.selectOption('settings');
+    await page.selectOption('#provider', 'groq');
+    await page.fill('#model', 'single-test');
+    await page.fill('#credential', 'synthetic-groq');
+    await page.click('#apply');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+    await page.waitForSelector('#chatEffort:visible');
+    await choose(effort, 'high');
+    await sendCheck(1, 'api.groq.com');
+    await audit('single-provider');
+    await page.click('#configure');
+    await page.selectOption('#provider', 'anthropic');
+    await page.fill('#model', 'single-test');
+    await page.fill('#credential', 'synthetic-anthropic');
+    await page.click('#apply');
+    await page.waitForSelector('#chatEffort', { state: 'hidden' });
+    await page.click('#projects');
+    await click('New project');
+    await page.getByLabel('Project name').fill('Fixture studio');
+    await page.getByLabel('Project instructions (optional)').fill('Use compact answers.');
+    assert.equal(await page.getByLabel('Memory scope').inputValue(), 'private');
+    fs.mkdirSync(path.join(dir, 'reference', 'specs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'reference', 'specs', 'layout.md'), 'The wall height is 9 feet.');
+    await page.getByLabel('Choose a folder').setInputFiles(path.join(dir, 'reference'));
+    await page.waitForSelector('.projectStaged li');
+    await page.getByLabel('Save selected files in').selectOption('working');
+    const drop = await page.evaluateHandle(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(['Pending decisions'], 'decisions.md', { type: 'text/plain' }));
+      return transfer;
+    });
+    await page.locator('.projectDrop').dispatchEvent('drop', { dataTransfer: drop });
+    await page.waitForSelector('.projectStaged li:nth-child(2)');
+    await audit('project-setup');
+    await click('Create project');
+    await page.waitForSelector('#projectDetail:visible');
+    assert.match(await page.locator('#projectDetail').innerText(), /Fixture studio/);
+    await page.click('#projectDetail');
+    await click('New working file');
+    await page.getByLabel('Relative path in Working folder').fill('drafts/next.md');
+    await page.getByLabel('File contents').fill('Next task. Confirm the wall height.');
+    await click('Save file');
+    await page.getByRole('button', { name: /drafts\/next.md/ }).click();
+    await page.waitForSelector('.projectFileText:visible');
+    assert.match(await page.locator('.projectFileText').innerText(), /Confirm the wall height/);
+    await page.keyboard.press('Escape');
+    await page.click('#projectDetail');
+    await page.getByRole('button', { name: /reference\/specs\/layout.md/ }).click();
+    await page.waitForSelector('.projectFileText:visible');
+    await click('Use in next message');
+    await page.waitForSelector('#projectAttachments button');
+    await page.fill('#input', 'What is the wall height?');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#chat .exchange');
+    assert.match(await page.locator('#chat').innerText(), /reference\/specs\/layout.md/);
+    await audit('project-chat');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.click('#menu');
+    await page.click('#projectDetail');
+    await page.waitForSelector('.projectFileList');
+    await audit('project-phone');
+    await page.keyboard.press('Escape');
+    await page.click('#menu');
+    await page.click('#personalChats');
+    await page.waitForSelector('#projectDetail', { state: 'hidden' });
+    assert.equal(await page.locator('#threads button').filter({ hasText: 'What is the wall height?' }).count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('PASS keyboard, routing, usage, and project workflows');
+  } finally {
+    server.kill('SIGINT');
+    await closed;
+    fs.rmSync(dir, { recursive: true, force: true });
+    await browser?.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

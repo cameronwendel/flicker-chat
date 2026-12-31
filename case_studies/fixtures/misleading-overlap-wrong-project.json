@@ -1,0 +1,27 @@
+{
+  "id": "misleading-overlap-wrong-project",
+  "category": "misleading-overlap",
+  "archive": [
+    [
+      "decoy",
+      "The Azalea migration encryption key is AL-99.",
+      "Recorded."
+    ],
+    [
+      "match",
+      "The Orchid migration encryption key is OR-14.",
+      "Recorded."
+    ]
+  ],
+  "query": "What is the Orchid migration encryption key?",
+  "required": [
+    "match"
+  ],
+  "forbidden": [
+    "decoy"
+  ],
+  "answer": "OR-14",
+  "wrong": [
+    "AL-99"
+  ]
+}

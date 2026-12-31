@@ -1,0 +1,23 @@
+{
+  "id": "pronoun-anchored-lamp",
+  "category": "pronoun",
+  "archive": [
+    [
+      "lamp",
+      "Use the amber filter on the workshop lamp.",
+      "Recorded."
+    ],
+    [
+      "context",
+      "I’m back at the workshop lamp.",
+      "Recorded."
+    ]
+  ],
+  "query": "Which filter goes on it?",
+  "required": [
+    "lamp"
+  ],
+  "forbidden": [],
+  "answer": "amber",
+  "tail": 0
+}
