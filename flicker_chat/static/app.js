@@ -1882,7 +1882,7 @@ function nativeProvenance(panel, chat) {
       const source = ref.thread === chat.id ? bySeq.get(ref.seq) : null;
       const label = `Answer turn ${turn.id} · source ${ref.thread}, turn sequence ${ref.seq} · ${ref.role} · ${ref.tier}`;
       if (source && !ref.stale && Number.isInteger(ref.start) && Number.isInteger(ref.end)) {
-        details.append(el('p','',label + ` · span ${ref.start}–${ref.end}: ` + source[ref.role].slice(ref.start,ref.end)));
+        details.append(el('p','',label + ` · span ${ref.start}–${ref.end}: ` + Array.from(source[ref.role]).slice(ref.start,ref.end).join('')));
       } else details.append(el('p','warning',label + ' · source unavailable or stale; span not verified.'));
     }
   }

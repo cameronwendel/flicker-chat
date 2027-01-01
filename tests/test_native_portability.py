@@ -1,5 +1,10 @@
 import copy
 import json
+import io
+import shutil
+import subprocess
+import zipfile
+from unittest.mock import patch
 import tempfile
 from pathlib import Path
 import unittest
@@ -76,3 +81,87 @@ class NativePortability(unittest.TestCase):
     def test_archive_chat_scope(self):
         bundle = privacy.export_data(self.source, ['chats'])
         self.assertEqual(self.prepare(self.chat)[0]['digest'], self.prepare(bundle)[0]['digest'])
+
+    def test_wrapper_warnings_do_not_change_native_identity(self):
+        raw = json.dumps(self.chat).encode()
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, 'w') as out:
+            out.writestr('chat.json', raw)
+            out.writestr('readme.txt', 'extra')
+        plain = chat_imports.prepare(raw, 'one')
+        zipped = chat_imports.prepare(archive.getvalue(), 'one')
+        self.assertEqual(plain[0]['digest'], zipped[0]['digest'])
+        warnings = chat_imports.describe(self.dest, zipped)[0]['warnings']
+        self.assertIn('Other archive entries omitted', warnings)
+        with self.dest:
+            chat_imports.save(self.dest, zipped, [0])
+        self.assertEqual('duplicate', chat_imports.describe(self.dest, plain)[0]['status'])
+        imported = chat_imports.read(self.dest, chat_imports.search(self.dest)['chats'][0]['id'])
+        self.assertNotIn('Other archive entries omitted', imported['warnings'])
+        with self.dest:
+            self.assertEqual(0, chat_imports.save(self.dest, plain, [0])['imported'])
+        fresh = self.enterContext(closing(memory.connect(':memory:')))
+        memory.install(fresh)
+        with fresh:
+            chat_imports.save(fresh, plain, [0])
+        self.assertEqual('duplicate', chat_imports.describe(fresh, zipped)[0]['status'])
+
+    def test_native_conversation_cap_before_normalization_json_and_zip(self):
+        from flicker_chat import chat_formats, native_portability
+        bundle = {'format':'flicker-archive-v1', 'chats':[self.chat, self.chat]}
+        raw = json.dumps(bundle).encode()
+        with patch.object(chat_formats, 'MAX_CONVERSATIONS', 1), patch.object(native_portability, 'conversation', wraps=native_portability.conversation) as convert:
+            with self.assertRaisesRegex(ValueError, 'conversation limit'):
+                chat_imports.prepare(raw, 'one')
+            convert.assert_not_called()
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, 'w') as out:
+            out.writestr('first.json', json.dumps(self.chat))
+            out.writestr('second.json', json.dumps(self.chat))
+        with patch.object(chat_formats, 'MAX_CONVERSATIONS', 1), patch.object(native_portability, 'conversation', wraps=native_portability.conversation) as convert:
+            with self.assertRaisesRegex(ValueError, 'conversation limit'):
+                chat_imports.prepare(archive.getvalue(), 'one')
+            self.assertEqual(1, convert.call_count)
+
+    def test_omitted_sample_and_stale_sources_remain_unavailable(self):
+        key = memory.create(self.source, 'Sample', sample=True)
+        self.source.execute("INSERT INTO turns(thread,seq,user,assistant,mode) VALUES(?,1,'Sample source','Sample reply','sample')", (key,))
+        self.source.execute("INSERT INTO turns(thread,seq,user,assistant,mode) VALUES(?,2,'Real question','Real answer','model')", (key,))
+        source = self.source.execute('SELECT * FROM turns WHERE thread=? AND seq=1', (key,)).fetchone()
+        evidence.save(self.source, key, 2, [evidence.reference(source, 'user', 0, 6, 'warm', 'test')])
+        chat = privacy.export_chat(self.source, key)
+        self.assertEqual(1, len(chat['turns']))
+        records = self.prepare(chat)
+        with self.dest:
+            chat_imports.save(self.dest, records, [0])
+        imported = chat_imports.read(self.dest, chat_imports.search(self.dest)['chats'][0]['id'])['native_chat']
+        self.assertEqual(chat['turns'][0]['evidence'], imported['turns'][0]['evidence'])
+        stale = copy.deepcopy(chat)
+        stale['sample_thread'] = False
+        stale['turns'][0]['evidence'][0]['stale'] = True
+        stale['turns'][0]['evidence'][0]['start'] = None
+        stale['turns'][0]['evidence'][0]['end'] = None
+        self.prepare(stale)
+        broken = copy.deepcopy(stale)
+        broken['turns'][0]['evidence'][0]['stale'] = False
+        with self.assertRaisesRegex(ValueError, 'missing turn'):
+            self.prepare(broken)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js is unavailable')
+    def test_provenance_displays_codepoint_spans(self):
+        script = Path(__file__).resolve().parents[1] / 'flicker_chat/static/app.js'
+        js = r"""
+const fs = require('fs');
+const source = fs.readFileSync(process.argv[1], 'utf8');
+const start = source.indexOf('function nativeProvenance(');
+const end = source.indexOf('async function diagnosticsPopup(', start);
+if (start < 0 || end < 0) throw Error('Provenance view not found');
+function el(tag, cls, text) { return {text, children:[], append(...items) { this.children.push(...items); }}; }
+eval(source.slice(start, end));
+const panel = el('div');
+nativeProvenance(panel, {id:'x', turns:[{id:1,seq:1,user:'🪐target',assistant:'',mode:'model'},
+  {id:2,seq:2,user:'q',assistant:'a',mode:'model',evidence:[{thread:'x',seq:1,role:'user',start:1,end:7}]}]});
+const lines = panel.children[0].children.map(x => x.text || '');
+if (!lines.some(x => x.endsWith('span 1–7: target'))) throw Error(JSON.stringify(lines));
+"""
+        subprocess.run([shutil.which('node'), '-e', js, str(script)], check=True, capture_output=True, text=True)

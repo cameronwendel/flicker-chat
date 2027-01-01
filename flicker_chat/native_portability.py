@@ -45,7 +45,14 @@ def conversation(chat):
             if ref.get('thread') == ident:
                 source = seqs.get(ref.get('seq'))
                 role = ref.get('role')
-                if not source or role not in ('user', 'assistant'):
+                if role not in ('user', 'assistant'):
+                    raise ValueError('Invalid native evidence role')
+                if not source:
+                    # Export deliberately omits sample turns, and historical
+                    # stale references can outlive their source. Both remain
+                    # unavailable provenance, not a verified span.
+                    if ref.get('stale') is True or (chat.get('sample_thread') is True and ref.get('mode') == 'sample'):
+                        continue
                     raise ValueError('Native evidence refers to a missing turn')
                 if not ref.get('stale'):
                     start, end = ref.get('start'), ref.get('end')
@@ -89,18 +96,25 @@ def conversation(chat):
                           'Projects, diagnostics, external evidence targets and linked sources are not restored.'])
 
 
-def _records(data):
+def _records(data, max_conversations):
     if not isinstance(data, dict):
         return None
     if data.get('format') == 'flicker-chat-v1':
+        if max_conversations < 1:
+            raise ValueError('Export exceeds conversation limit')
         return [conversation(data)]
     if data.get('format') != 'flicker-archive-v1':
         return None
-    chats = list(_list(data, 'chats'))
+    source_chats = _list(data, 'chats')
+    if len(source_chats) > max_conversations:
+        raise ValueError('Export exceeds conversation limit')
+    chats = list(source_chats)
     # An earlier quarantine export includes the original payload in imports.
     for item in _list(data, 'imports'):
         payload = item.get('conversation')
         if isinstance(payload, dict) and isinstance(payload.get('native_chat'), dict):
+            if len(chats) >= max_conversations:
+                raise ValueError('Export exceeds conversation limit')
             chats.append(payload['native_chat'])
     if not chats:
         raise ValueError('This archive has no native chats to import.')
@@ -108,8 +122,8 @@ def _records(data):
     return result
 
 
-def records(data):
+def records(data, *, max_conversations):
     try:
-        return _records(data)
+        return _records(data, max_conversations)
     except (TypeError, KeyError, OverflowError, RecursionError):
         raise ValueError('Malformed native export') from None

@@ -114,6 +114,7 @@ def prepare(raw, account):
     for position, item in enumerate(chat_formats.parse(raw)):
         # Native identity is independent of an optional external account label.
         record_account = "Flicker native" if item["provider"] == "Flicker Chat" else account
+        transport_warnings = item.pop('transport_warnings', [])
         payload = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
         size += len(payload.encode())
         if size > 64 * 1024 * 1024:
@@ -122,7 +123,8 @@ def prepare(raw, account):
         identity = "id:" + item["external_id"] if item["external_id"] else "content:" + digest
         records.append(dict(account=record_account, provider=item["provider"], identity=identity,
                             digest=digest, file_digest=file_digest, position=position, parser=1,
-                            title=item["title"] or "Untitled", count=len(item["messages"]), payload=payload))
+                            title=item["title"] or "Untitled", count=len(item["messages"]), payload=payload,
+                            transport_warnings=transport_warnings))
     if not records:
         raise ValueError("No supported chats found.")
     return records
@@ -141,7 +143,7 @@ def describe(db, records):
         versions.add(row["digest"])
         chats.append(dict(index=index, account=row["account"], provider=row["provider"],
                           title=row["title"], count=row["count"], status=status,
-                          warnings=json.loads(row["payload"])["warnings"]))
+                          warnings=json.loads(row["payload"])["warnings"] + row.get("transport_warnings", [])))
     return chats
 
 
