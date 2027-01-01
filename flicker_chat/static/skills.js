@@ -70,7 +70,7 @@ async function catalogDigest(catalog) {
 }
 
 function skillFolderInput(labelText) {
-  const label = el('label','',labelText);
+  const label = el('label','projectFileInput',labelText);
   const picker = el('input');
   picker.type = 'file';
   picker.setAttribute('webkitdirectory','');
@@ -114,13 +114,16 @@ async function invokeSkill(raw) {
   const thread = state.current, project = {...state.project}, revision = state.connection.revision;
   const panel = el('section','projectPanel'), status = projectStatus();
   const origins = el('select'), targets = el('select');
-  const originLabel = el('label','','Skill origin and pinned SHA-256');
+  const originLabel = el('label','','Skill origin');
+  const pin = el('p','subtle');
+  pin.id = 'skillRevision';
+  origins.setAttribute('aria-describedby',pin.id);
   const targetLabel = el('label','','Working file to edit');
   originLabel.append(origins);
   targetLabel.append(targets);
   const actions = el('div','projectActions');
   const {label,picker} = skillFolderInput('Reselect the skill folder');
-  panel.append(el('p','subtle','Send the task, selected skill and working file to the configured local model. It will propose a change for review.'), originLabel,targetLabel);
+  panel.append(el('p','subtle','Send the task, selected skill and working file to the configured local model. It will propose a change for review.'), originLabel,pin,targetLabel);
   if (!selection.root) {
     panel.append(el('p','subtle','Reselect the same folder just before you generate and apply a proposal.'), label);
   }
@@ -151,10 +154,12 @@ async function invokeSkill(raw) {
       if (!stillCurrent()) throw new Error('Project, model or task changed. Open a new proposal.');
       return fresh;
     }
-    for (const item of selection.catalog.filter(skill => skill.name === command[1])) {
-      origins.add(new Option(`${item.origin} · SHA-256 ${item.sha256}`, item.origin));
-    }
+    const matchingSkills = selection.catalog.filter(skill => skill.name === command[1]);
+    for (const item of matchingSkills) origins.add(new Option(item.origin, item.origin));
     if (!origins.options.length) throw new Error('No selected skill has that slash name.');
+    function showPin() { pin.textContent = 'Pinned SHA-256 ' + matchingSkills[origins.selectedIndex].sha256; }
+    origins.onchange = showPin;
+    showPin();
     const detail = await api('projects-detail',{project:project.id});
     if (detail.project.revision !== project.revision || !stillCurrent()) throw new Error('Project or input changed. Reopen the project.');
     for (const file of detail.files.filter(file => file.area === 'working')) {

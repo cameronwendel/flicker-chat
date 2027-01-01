@@ -90,7 +90,9 @@ Choose **Imported chats → Import chats**, or open **Search archive → Import 
 Drop one file, check the preview, filter by title, select chats, confirm your authority to store them and choose
 **Import selected**. The imported archive has its own search. **Undo this import** removes
 only newly saved records from the batch. You can also remove one imported chat or export
-it as JSON. See [formats, data use and deletion](docs/chat-portability.md).
+it as JSON. Flicker JSON imports reopen as read-only records with their saved
+provenance. Use **Search archive** to download the current chat as Markdown or
+JSON. See [formats, data use and deletion](docs/chat-portability.md).
 
 Open **Privacy & data** to count records, export selected categories, set diagnostic
 retention (off, one, seven or thirty days) or opt into saving the latest full request
@@ -138,6 +140,9 @@ Choose **Chats** to return to personal conversations.
   workflow documents are excluded from automatic recall, while unrelated files
   retain their existing behavior. Open a workflow document and explicitly attach
   it to include it in a message. Project downloads and exports include the files.
+- **Skills preview.** Choose a local skill folder and invoke a declarative skill
+  in project chat. A trusted local model proposes a change to one Working
+  folder file for you to review and approve. [Skills guide](docs/agent-mode.md#declarative-skills-in-project-chat)
 - **Privacy & data** can export projects, instructions and files, and the
   archive backup includes all project data. Deleting a project deletes its
   chats and files after confirmation. A file excerpt already incorporated in

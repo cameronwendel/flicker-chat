@@ -299,19 +299,21 @@ printf '%s\n' '{"code":"x=42"}' '{"code":"print(x)"}' |
 ## Declarative skills in project chat
 
 In an ordinary project chat, open Project and choose **Choose skill folder**.
-A browser supporting the File System Access API keeps a read-only handle in
-that tab. The browser scans the selected folder for bounded `SKILL.md` files;
-it does not read scripts or follow links named in the skill. Select the folder
-again after changing it. The folder and skill text are not retained in chat.
+The browser reads bounded `SKILL.md` files from that folder and shows their
+origins and SHA-256 revisions. Folder access stays in that tab. When a live
+read-only directory handle is unavailable, reselect the same folder before
+generating and again before approving.
 
-Enter `/skill-name task` in the project chat. Choose an origin and its displayed
-SHA-256 when names collide, then select exactly one Working folder file. A single
-request sends the task, selected skill and that file to the configured trusted
-local model. Project instructions, history, recall, and other files are not
-included. The result is a complete replacement for that file, shown as a diff;
-review it before approving. No host file or project command is executed. Apply
-changes only the managed Working folder copy, which can be downloaded separately.
-The review identifies the checks performed; no tests run. Cancelling leaves the
-copy unchanged. Changing the catalog, input, settings, project or target makes
-the pending proposal invalid and requires another review. The browser must retain
-permission to re-read the selected folder for this check.
+Enter `/skill-name task` and choose one Working folder file. If names collide,
+choose an origin. One request sends the task, selected skill text and file to
+the configured trusted local model. This preview uses a separate request from
+chat history and recall. The local endpoint can have its own retention policy.
+
+Compare the complete replacement with the managed file in the diff. Approval
+applies only the reviewed replacement to the managed copy. The project,
+conversation, model settings and file revision must still match. The browser
+rechecks the skill folder immediately before approval using the live handle or
+the files you reselect. The review lists which checks ran. Tests run: zero.
+Use **Cancel proposal** to discard the preview. Pending edits expire after ten
+minutes or when the app closes. Download the Working folder if you want the
+edited copy outside Flicker.
