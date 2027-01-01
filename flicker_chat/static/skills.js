@@ -114,7 +114,7 @@ async function invokeSkill(raw) {
   const thread = state.current, project = {...state.project}, revision = state.connection.revision;
   const panel = el('section','projectPanel'), status = projectStatus();
   const origins = el('select'), targets = el('select');
-  const originLabel = el('label','','Skill origin');
+  const originLabel = el('label','','Skill origin reported by the browser');
   const pin = el('p','subtle');
   pin.id = 'skillRevision';
   origins.setAttribute('aria-describedby',pin.id);
@@ -212,7 +212,7 @@ async function invokeSkill(raw) {
           actions.replaceChildren();
         });
         actions.replaceChildren(apply,cancel);
-        panel.insertBefore(el('p','subtle',`Target: ${target} · Skill: ${item.origin} · SHA-256 ${item.sha256}`),actions);
+        panel.insertBefore(el('p','subtle',`Target: ${target} · Browser-reported skill origin: ${item.origin} · SHA-256 ${item.sha256}`),actions);
         panel.insertBefore(diff,actions);
         if (!selection.root) picker.focus();
         else apply.focus();

@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -12,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from flicker_chat import __main__ as app, backup, chat_projects, memory, privacy
+from flicker_chat import __main__ as app, backup, chat_projects, memory, privacy, project_previews
 from flicker_chat.settings import Connection, EmbeddingConnection, Sessions
 
 
@@ -54,6 +55,36 @@ class ProjectTests(unittest.TestCase):
     def hosted(self):
         self.call("settings", provider="openai", model="example", port=1234,
                   api_key="synthetic-provider-key", context=16384, target=4096, max_output=512)
+
+    def test_preview_apply_rolls_back_an_earlier_write_on_late_failure(self):
+        project = self.new(files=[dict(area="working", path="one.md", text="original")])["project"]
+        store = self.handler.server.project_previews = project_previews.PreviewStore()
+        preview = store.stage(self.db, session="a" * 32, project=project, revision=1, kind="template",
+                              changes={"one.md": "edited", "two.md": "new"})
+        # Fire only once the first write is visible inside the transaction.
+        self.db.execute("""CREATE TEMP TRIGGER reject_second BEFORE INSERT ON project_files
+            WHEN NEW.path='two.md' AND EXISTS (SELECT 1 FROM project_files
+                WHERE project=NEW.project AND path='one.md' AND text='edited')
+            BEGIN SELECT RAISE(ABORT, 'second write failed'); END""")
+        approval = dict(project=project, preview=preview["preview"], digest=preview["digest"], approved=True)
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "second write failed"):
+            self.call("projects-preview-apply", **approval)
+        self.assertFalse(self.db.in_transaction)
+        self.assertEqual(chat_projects.get(self.db, project)["revision"], 1)
+        self.assertEqual([tuple(row) for row in self.db.execute("SELECT path,text FROM project_files")],
+                         [("one.md", "original")])
+        with self.assertRaisesRegex(ValueError, "expired or changed"):
+            self.call("projects-preview-apply", **approval)
+
+    def test_browser_approval_cannot_be_redeemed_in_agent_mode(self):
+        project = self.new()["project"]
+        self.handler.server.project_previews = project_previews.PreviewStore()
+        preview = self.call("projects-workflow-preview", project=project, project_revision=1, workflow="checkpoint")
+        self.handler.server.owner = object()
+        with self.assertRaisesRegex(ValueError, "ordinary chat archive"):
+            self.call("projects-preview-apply", project=project, preview=preview["preview"],
+                      digest=preview["digest"], approved=True)
+        self.assertEqual(chat_projects.files(self.db, project), [])
 
     def test_project_recall_and_instructions_never_cross_project_boundaries(self):
         personal = self.call("new")["current"]

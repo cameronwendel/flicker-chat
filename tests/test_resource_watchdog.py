@@ -226,13 +226,44 @@ class ResourceWatchdogTests(unittest.TestCase):
             self.assertGreater(result.resource_receipt.peak_aggregate_bytes, 85*MiB)
             self.assertNotEqual(result.exit_code, 0)
 
+    def test_macos_startup_probes_self_but_managed_samples_require_every_member(self):
+        import ctypes
+
+        class TaskInfo(ctypes.Structure):
+            _fields_ = [("resident_size", ctypes.c_uint64)]
+
+        pgid, own = os.getpgrp(), os.getpid()
+        protected = own + 1
+
+        def list_pids(kind, group, pids, size):
+            pids[0], pids[1] = own + 1, own
+            return 2 * ctypes.sizeof(ctypes.c_int)
+
+        def task_info(pid, flavor, arg, info, size):
+            if pid == protected:
+                ctypes.set_errno(errno.EPERM)
+                return 0
+            return size
+
+        api = (list_pids, task_info, TaskInfo)
+        with patch.object(resource.sys, "platform", "darwin"), \
+                patch.object(resource, "_macos_api", return_value=api), \
+                patch.object(os, "getpgid", return_value=pgid):
+            with resource.ResourceWatchdog(group_limit_bytes=MiB, aggregate_limit_bytes=MiB):
+                with self.assertRaises(resource.SamplingUnavailable):
+                    resource._samples((pgid,))
+            protected = own
+            with self.assertRaises(resource.SamplingUnavailable):
+                with resource.ResourceWatchdog(group_limit_bytes=MiB, aggregate_limit_bytes=MiB):
+                    self.fail("Started without a usable self sample")
+
     def test_sampling_failure_kills_registered_process(self):
         failed = threading.Event()
         sample = resource._samples
-        def sample_or_fail(pgids=()):
+        def sample_or_fail(pgids=(), **kwargs):
             if failed.is_set():
                 raise resource.SamplingUnavailable("synthetic failure")
-            return sample(pgids)
+            return sample(pgids, **kwargs)
         with patch.object(resource, "_samples", side_effect=sample_or_fail):
             with resource.ResourceWatchdog(group_limit_bytes=180*MiB, aggregate_limit_bytes=240*MiB,
                                            interval=0.02) as monitor:
@@ -1852,8 +1883,11 @@ class ResourceWatchdogTests(unittest.TestCase):
             monitor.attach(first.pid)
             _r, samples_before, _p, _u, _e = self._group_state(monitor, first.pid)
             live = resource._GroupEvidence(True, 8*MiB, 1, 0, ())
+            # The second attach samples while the macOS finish path is
+            # forced. Supply its RSS too, so Linux never calls libproc.
             with patch.object(resource.sys, "platform", "darwin"), \
                     self._evidence(live), \
+                    patch.object(resource, "_samples", return_value={second.pid: 8*MiB}), \
                     patch("os.killpg", side_effect=blocking_killpg):
                 finish_thread, finish_outcome = self._spawn(
                     lambda: monitor.finish(first.pid))

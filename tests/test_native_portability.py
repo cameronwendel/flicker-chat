@@ -10,7 +10,7 @@ from pathlib import Path
 import unittest
 from contextlib import closing
 
-from flicker_chat import chat_imports, evidence, ledger, memory, privacy
+from flicker_chat import chat_imports, evidence, knowledge, ledger, memory, privacy
 
 
 class NativePortability(unittest.TestCase):
@@ -22,6 +22,7 @@ class NativePortability(unittest.TestCase):
             self.source.execute('INSERT INTO turns(thread,seq,user,assistant,mode,started_ms,completed_ms) VALUES(?,?,?,?,?,?,?)',
                                 (self.key, seq, user, assistant, 'model', 1234 + seq, 2345 + seq))
         rows = list(self.source.execute('SELECT * FROM turns ORDER BY seq'))
+        knowledge.add(self.source, self.key, rows[1]['id'], 'idea', 'Updated')
         ledger.supersede(self.source, self.key, rows[0]['id'], rows[1]['id'])
         evidence.save(self.source, self.key, 2, [evidence.reference(rows[0], 'user', 0, 7, 'warm', 'test')])
         self.chat = privacy.export_chat(self.source, self.key)
@@ -48,6 +49,27 @@ class NativePortability(unittest.TestCase):
             chat_imports.save(fresh, self.prepare(bundle), [0])
         item = chat_imports.read(fresh, chat_imports.search(fresh)['chats'][0]['id'])
         self.assertEqual(native, item['native_chat'])
+
+    def test_verified_note_cannot_supply_its_own_source_or_bypass_validation(self):
+        self.assertTrue(self.chat['notes'][0]['span_verified'])
+        for changes in (dict(user='Changed source', text='Changed'), dict(span_verified='false'),
+                        dict(start=False), dict(source_id=2.0)):
+            bad = copy.deepcopy(self.chat)
+            bad['notes'][0].update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.prepare(bad)
+
+    def test_native_references_require_integer_ids(self):
+        for field in ('older_id', 'seq', 'corrections'):
+            bad = copy.deepcopy(self.chat)
+            if field == 'older_id':
+                bad['correction_records'][0]['older_id'] = True
+            elif field == 'seq':
+                bad['turns'][1]['evidence'][0]['seq'] = True
+            else:
+                bad['corrections'] = {'1': 2.0}
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.prepare(bad)
 
     def test_invalid_reference_rejected_before_save(self):
         for change in ('correction', 'span', 'hash'):

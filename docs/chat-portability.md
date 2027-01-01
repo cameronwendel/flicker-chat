@@ -65,9 +65,10 @@ Use **Import or browse chats → Import chats** to choose native JSON or a
 and confirm permission to store them. Native imports are read-only quarantined
 records, separate from active conversations and automatic recall. They retain
 original turns, timestamps, attribution, correction records and evidence span
-metadata in their native representation. Open the imported record to inspect
-corrections, source spans and origins, or choose **Export native JSON** to
-transfer it again. An identical native chat is skipped even if the account
+metadata in their native representation. The import gets a new record ID.
+Turn IDs and correction links keep their original values inside that record.
+Open the record to inspect corrections, source spans and origins, or choose
+**Export native JSON** to transfer it again. An identical native chat is skipped even if the account
 alias changes. Different versions are stored separately. An archive export of
 Imports also carries these native records and can be imported again.
 

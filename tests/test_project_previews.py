@@ -67,10 +67,14 @@ class PreviewTests(unittest.TestCase):
             chat_projects.update(self.db, self.project, dict(project_revision=1, name="Renamed", memory="private"))
         with self.assertRaisesRegex(ValueError, "Project changed"):
             self.store.apply(self.db, self.session, self.approved(preview))
+        with self.assertRaisesRegex(ValueError, "expired or changed"):
+            self.store.apply(self.db, self.session, self.approved(preview))
         preview = self.preview(revision=2)
         with self.db:
             self.db.execute("UPDATE project_files SET text=? WHERE area='working'", ("Other writer\n",))
         with self.assertRaisesRegex(ValueError, "target file changed"):
+            self.store.apply(self.db, self.session, self.approved(preview))
+        with self.assertRaisesRegex(ValueError, "expired or changed"):
             self.store.apply(self.db, self.session, self.approved(preview))
         self.assertEqual(self.text("notes.md"), "Other writer\n")
 

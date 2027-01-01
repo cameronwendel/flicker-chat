@@ -300,9 +300,11 @@ printf '%s\n' '{"code":"x=42"}' '{"code":"print(x)"}' |
 
 In an ordinary project chat, open Project and choose **Choose skill folder**.
 The browser reads bounded `SKILL.md` files from that folder and shows their
-origins and SHA-256 revisions. Folder access stays in that tab. When a live
-read-only directory handle is unavailable, reselect the same folder before
-generating and again before approving.
+origins and SHA-256 revisions. Folder access stays in that tab. The server
+checks the supplied text against its hash. It relies on the browser for the
+folder location and catalog, so a receipt cannot verify a path on disk.
+When a live read-only directory handle is unavailable, reselect the same
+folder before generating and again before approving.
 
 Enter `/skill-name task` and choose one Working folder file. If names collide,
 choose an origin. One request sends the task, selected skill text and file to
@@ -317,3 +319,7 @@ the files you reselect. The review lists which checks ran. Tests run: zero.
 Use **Cancel proposal** to discard the preview. Pending edits expire after ten
 minutes or when the app closes. Download the Working folder if you want the
 edited copy outside Flicker.
+
+Skill and template approvals are single-use and cover only managed project
+copies. A failed apply requires a new preview. Browser sessions cannot issue
+owner grants for agents, subagents or plugins.
