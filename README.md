@@ -7,7 +7,7 @@ message it came from. Flicker keeps the complete archive on your machine and
 builds each model request from recent exchanges and relevant older passages.
 Sending less repeated context can lower input costs as conversations grow.
 
-[Quick start](#quick-start) · [Memory and request building](#how-a-request-is-built) · [Benchmarks](#what-smaller-requests-can-save)
+[Quick start](#quick-start) · [Memory and request building](#how-a-request-is-built) · [Benchmarks](#what-smaller-requests-can-save) · [Roadmap](docs/roadmap.md)
 
 ## What Flicker gives you
 
