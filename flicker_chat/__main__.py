@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import archive, audit, backup, calibration, chat_formats, chat_imports, chat_projects, chat_trace, privacy_policy
+from . import archive, audit, backup, calibration, chat_formats, chat_imports, chat_projects, chat_trace, privacy_policy, project_previews
 from . import knowledge, ledger, memory, oauth, providers, recall, routing, semantic
 from .settings import Connection, EmbeddingConnection, Sessions, KEY_NAMES, control_support
 
@@ -328,6 +328,10 @@ class Handler(BaseHTTPRequestHandler):
         ident = data.get("project")
         with self.server.writer, db:
             db.execute("BEGIN IMMEDIATE")
+            if action == "preview-apply":
+                return self.server.project_previews.apply(db, data.get("session"), data)
+            if action == "preview-cancel":
+                return self.server.project_previews.cancel(data.get("session"), data)
             if action == "list":
                 return dict(projects=chat_projects.list_projects(db))
             if action == "detail":
@@ -804,6 +808,7 @@ def run_server(options, config, embedding, admission):
         server.daemon_threads = False
         server.sessions = Sessions(config)
         server.previews = chat_imports.Previews()
+        server.project_previews = project_previews.PreviewStore()
         server.store_preview = not getattr(options, "no_request_preview", False)
         with _open_archive(admission) as db, db:
             if chat_trace.available(db):
