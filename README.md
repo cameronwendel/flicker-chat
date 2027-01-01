@@ -7,7 +7,26 @@ message it came from. Flicker keeps the complete archive on your machine and
 builds each model request from recent exchanges and relevant older passages.
 Sending less repeated context can lower input costs as conversations grow.
 
-[Quick start](#quick-start) · [Memory and request building](#how-a-request-is-built) · [Benchmarks](#what-smaller-requests-can-save) · [Roadmap](docs/roadmap.md)
+[Try the demo](#try-the-demo) · [Quick start](#quick-start) · [Memory and request building](#how-a-request-is-built) · [Benchmarks](#what-smaller-requests-can-save) · [Roadmap](docs/roadmap.md)
+
+## Try the demo
+
+Run this command from the checkout with Python 3.11+ and SQLite FTS5.
+
+```sh
+python3 -m flicker_chat --demo
+```
+
+Where should the crew record the foghorn? In **North Point field notes**,
+Flicker finds the east pier in turn 5. The demo records a new decision in
+turn 13 and marks turn 5 as replaced. Three unrelated notes move the update
+out of recent context. When the demo repeats the question, the old wording
+leads to the **sheltered west steps**.
+
+The terminal prints the source turns for both searches.
+The sample replies are prewritten. Recall runs locally with no model, key
+or account. Each run uses a fresh in-memory archive and exits without
+opening your chat database.
 
 ## What Flicker gives you
 
@@ -70,8 +89,23 @@ Run the app from the checkout on macOS or Linux with Python 3.11+ and SQLite FTS
 python3 -m flicker_chat
 ```
 
-Open the loopback URL printed in the terminal. Recall only works without a
-model or an account. Use **Model settings** to connect a model. Review the
+Open the loopback URL printed in the terminal. This starts regular chat.
+**Recall only** saves each message and shows an extract from the top older
+match when available. Use **Model settings** to connect a model.
+
+To repeat the demo yourself, open **North Point field notes** in a new
+archive. Regular chat saves these changes.
+
+1. Ask “Where should we record the foghorn to avoid wind noise?” Open turn 5
+   to see the original east pier decision, then close the source view.
+2. Send “Move the recorder to the sheltered west steps.” Open turn 5 again,
+   choose turn 13 and select **Mark as replaced**. Both originals stay readable.
+3. Send three separate notes about packing a dry bag, labeling spare cables
+   and bringing the tide chart. Repeat the first question.
+   The top match should now point to turn 13.
+
+For the scripted repair or work on a real checkout, see
+[Choose a workflow](docs/agent-mode.md#choose-a-workflow). Review the
 [contributing guide](CONTRIBUTING.md) before working on the source.
 
 ## Native runtime
@@ -159,8 +193,6 @@ python3 -m flicker_chat --omlx
 
 Open [Flicker Chat](http://127.0.0.1:8765). The preset selects `Granite-4.0-H-Tiny-4bit-DWQ` on loopback port 8000, a 32,768-token context window and up to 512 output tokens. Install the model in oMLX first, or adjust the model and limits to match your local server. Stop Flicker Chat with Control-C. Run one server per database.
 
-For offline recall without generation, use `python3 -m flicker_chat`. In this mode, each submitted note or query is stored. An extract of the top older match appears when available. The sample replies were written in advance. In **North Point field notes**, ask “Where should we record the foghorn to avoid wind noise?” and watch turn 5 move from active-passive to active. Click a turn number for original evidence, extracted Q&A and corrections.
-
 Add `--offline-only` to refuse hosted model connections while allowing local
 loopback models, including embeddings. For example, run
 `python3 -m flicker_chat --omlx --offline-only`. This restricts Flicker Chat
@@ -170,15 +202,16 @@ available in the separate agent preview.
 
 ## Try the agent preview
 
-Start with `python3 -m flicker_chat --agent-mode --db NEW_PRIVATE_PATH`.
-Choose **Agent rehearsal** to inspect a scripted repair, close the tab,
-resume the job and verify in-memory undo. The headless client also accepts
-Python text and a proposed edit on stdin. It can inspect the snapshot, show
-a diff and check parsing without running the supplied code. See the
-[agent guide](docs/agent-mode.md) for commands, limits and archive recovery.
-For a persistent copy, the [managed project CLI](docs/agent-mode.md#work-on-a-durable-project-copy)
-imports explicitly supplied text into its own SQLite file and supports local
-model previews, reviewed edits, project notes, export and undo.
+For a scripted repair, follow the [browser rehearsal](docs/agent-mode.md#browser-rehearsal)
+instructions to start a separate agent archive. The built-in example checks
+and undoes an edit in memory. Regular chat and project Skills use the
+[ordinary launch command](#quick-start).
+
+To check a proposed Python edit in memory, use the [headless client](docs/agent-mode.md#inspect-and-check-your-own-python-edit).
+Choose the [managed project CLI](docs/agent-mode.md#work-on-a-durable-project-copy)
+to edit a stored copy, or the [trusted checkout CLI](docs/agent-mode.md#trusted-checkout-cli)
+to work with selected files on disk. The latter can run code with your
+account’s permissions and write approved edits back to the checkout.
 
 ## Connect another model
 

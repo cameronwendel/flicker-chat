@@ -1,29 +1,52 @@
 # Using the local agent preview
 
-Use Python 3.11 or later with SQLite FTS5. Start with a new private directory.
-The agent database, audit files, backups and any saved terminal output are
-unencrypted. Keep them out of version control.
+## Choose a workflow
+
+For [regular chat](../README.md#quick-start), run `python3 -m flicker_chat`.
+For a quick look at recall and corrections, run
+[`python3 -m flicker_chat --demo`](../README.md#try-the-demo). The demo
+finishes in the terminal and discards its in-memory chat.
+
+| Goal | Where to start | What can change |
+| --- | --- | --- |
+| Chat, recall or use [Skills](#declarative-skills-in-project-chat) | Regular chat in the browser | Your chat archive and managed project copies. Uploaded originals stay on disk unchanged. |
+| [Rehearse a repair](#browser-rehearsal) | Separate server with `--agent-mode` | A scripted edit to a built-in example is undone in memory. The agent archive keeps the run history. |
+| [Check a proposed edit](#inspect-and-check-your-own-python-edit) | Agent CLI with `--headless` | Supplied text is checked in memory. The agent archive keeps job metadata. |
+| [Keep versions of supplied files](#work-on-a-durable-project-copy) | `python3 -m flicker_chat.project_cli` | A separate SQLite store keeps the imported copies and revisions. |
+| [Test or edit a real checkout](#trusted-checkout-cli) | `python3 -m flicker_chat.checkout` | Inspection is read-only. Trusted commands can run code with your privileges and approved edits can change selected files on disk. |
+
+## Browser rehearsal
+
+Use Python 3.11 or later with SQLite FTS5. Stop regular chat with Control-C
+if it is using port 8765. Start a fresh agent archive in a private directory
+and keep this shell open for later examples. The agent database, audit
+files, backups and saved terminal output are unencrypted. Keep them out of
+version control.
 
 ```sh
-work=$(mktemp -d)
-python3 -m flicker_chat --agent-mode --db "$work/agent.sqlite3"
+agent_dir=$(mktemp -d)
+python3 -m flicker_chat --agent-mode --db "$agent_dir/agent.sqlite3"
 ```
 
 Open [Flicker Chat](http://127.0.0.1:8765), choose **Agent rehearsal** and
-start a run. The built-in script searches for a Python function, reads the
-lines and proposes a change. Close the tab, reopen the app and select the
-waiting run. **Inspect receipt** shows the three synthetic request and
+select **Start a rehearsal**. The script finds a Python function in the
+bundled example, reads its lines and proposes a change. Close the tab,
+reopen the app and select the waiting run. **Inspect receipt** shows the three synthetic request and
 response pairs, timings, tool results and hashes. A change to a pinned fixture
 omits the affected raw value until reviewed. The preview waits for up to five
 minutes from submission. **Apply in memory, check and undo** compares the
 syntax tree with the expected one and restores the original bytes in memory.
-No project code runs. Cancelling a run fences later results.
+The rehearsal runs no project code and cannot edit a checkout. Cancelling a
+run prevents later results from taking effect.
 
 The local server must be running for background work. Stop it with Control-C
 before opening the same archive in another process. A restart preserves the
 rehearsal's event wait until expiry. Lost running claims become uncertain and
 never retry automatically. A watchdog thread checks deadlines independently
 of the worker. It cannot terminate a hung interpreter or keep the laptop awake.
+
+To return to regular chat, stop the agent server with Control-C and run
+`python3 -m flicker_chat` with your usual chat archive.
 
 ## Inspect and check your own Python edit
 
@@ -34,12 +57,13 @@ Provide only the text you intend to inspect. Standard output can contain your
 source, instructions and diff. Keep it private. The archive retains job metadata,
 hashes and verification counts. Status and the browser cannot retrieve that source.
 
-Run these commands in the same shell with the server stopped. Use your own
-unused submission ID when repeating the example.
+First create the [agent archive](#browser-rehearsal), then stop that server
+with Control-C. Run these commands in the same shell. Use a new submission
+ID when repeating the example.
 
 ```sh
 agent_job() {
-  python3 -m flicker_chat --agent-mode --db "$work/agent.sqlite3" --headless
+  python3 -m flicker_chat --agent-mode --db "$agent_dir/agent.sqlite3" --headless
 }
 agent_job <<'JSON'
 {"operation":"inspect","files":{"calc.py":"def square(n):\n    return n+n\n"},"path":"calc.py","query":"square","pattern":"**/*.py"}
@@ -99,9 +123,9 @@ Upgrade older schemas with the ordinary documented upgrade first. The
 following example uses a different destination from the preview above.
 
 ```sh
-python3 -m flicker_chat --agent-mode --upgrade-from CURRENT_CHAT --db "$work/adopted.sqlite3" --recovery-backup "$work/recovery.sqlite3"
-python3 -m flicker_chat --agent-mode --db "$work/adopted.sqlite3" --backup-to "$work/bundle"
-python3 -m flicker_chat --agent-mode --db "$work/restored.sqlite3" --restore-from "$work/bundle"
+python3 -m flicker_chat --agent-mode --upgrade-from CURRENT_CHAT --db "$agent_dir/adopted.sqlite3" --recovery-backup "$agent_dir/recovery.sqlite3"
+python3 -m flicker_chat --agent-mode --db "$agent_dir/adopted.sqlite3" --backup-to "$agent_dir/bundle"
+python3 -m flicker_chat --agent-mode --db "$agent_dir/restored.sqlite3" --restore-from "$agent_dir/bundle"
 ```
 
 Keep the archive, audit database and anchor together. A mismatched or missing
@@ -131,9 +155,9 @@ private. The agent archive backup does not include this store. The CLI never
 scans or writes to the original checkout.
 
 ```sh
-work=$(mktemp -d)
+project_dir=$(mktemp -d)
 project_command() {
-  python3 -m flicker_chat.project_cli --store "$work/project.sqlite3" "$@"
+  python3 -m flicker_chat.project_cli --store "$project_dir/project.sqlite3" "$@"
 }
 project_command <<'JSON'
 {"operation":"import","files":{"calc.py":"def square(x):\n    return x+x\n"}}
@@ -235,7 +259,7 @@ An unsuccessful check prevents application. Python isolated mode alone
 does not provide OS confinement. The supervisor can stop a process group,
 but cannot guarantee termination of descendants that leave that group.
 
-The manual GitHub Actions workflow **Native Python runtime** runs the offline
+The GitHub Actions workflow **Native Python runtime** runs the offline
 suite and reports diagnostics on macOS and Ubuntu with Python 3.11 and 3.13.
 A blocked diagnostic produces a warning. Inspect the actual report before
 claiming support for a particular host.
@@ -247,20 +271,32 @@ temporary copy limits accidental edits. Code still runs with your account's
 privileges, including access to files and network. Review generated code
 before agreeing to run it. The browser cannot grant these approvals.
 
-Stop the server after creating the agent archive above. Use canonical paths
-and a private checkpoint directory outside the checkout. Keep the archive,
-checkpoint contents and any captured output private. Run from the trusted
-Flicker installation. Substitute your checkout and selected files below.
+Create a [separate agent archive](#browser-rehearsal) and stop its server
+with Control-C. You can skip the scripted repair. In the same shell,
+`$agent_dir` should still point to the directory containing `agent.sqlite3`.
+Keep that directory and the private checkpoints outside the checkout.
+
+Run from the trusted Flicker installation. Substitute your checkout’s
+canonical path and selected files below. Run the first block to inspect
+the selected files without executing them. Keep captured output private.
 
 ```sh
-mkdir -m 700 "$work/checkpoints"
+mkdir -m 700 "$agent_dir/checkpoints"
 checkout_command() {
   python3 -m flicker_chat.checkout "$@" --root /absolute/path/to/project \
     --file arithmetic.py --file test_arithmetic.py \
-    --checkpoints "$(cd "$work/checkpoints" && pwd -P)" \
-    --agent-db "$work/agent.sqlite3"
+    --checkpoints "$(cd "$agent_dir/checkpoints" && pwd -P)" \
+    --agent-db "$agent_dir/agent.sqlite3"
 }
 checkout_command inspect
+```
+
+**The commands below request trusted access.** Choose one operation at a
+time. Tests and sessions run in temporary copies with your file and network
+access. An approved `edit` or `undo` writes to the actual checkout. A
+`repair` needs `--apply` and a separate write approval to do so.
+
+```sh
 checkout_command test --profile trusted
 checkout_command repair --profile trusted --target arithmetic.py \
   --model MODEL_ID --port 8000 --goal 'Correct addition' --attempts 2
@@ -298,7 +334,8 @@ printf '%s\n' '{"code":"x=42"}' '{"code":"print(x)"}' |
 
 ## Declarative skills in project chat
 
-In an ordinary project chat, open Project and choose **Choose skill folder**.
+Start [regular chat](../README.md#quick-start) without `--agent-mode`.
+In a project chat, open Project and choose **Choose skill folder**.
 The browser reads bounded `SKILL.md` files from that folder and shows their
 origins and SHA-256 revisions. Folder access stays in that tab. The server
 checks the supplied text against its hash. It relies on the browser for the
