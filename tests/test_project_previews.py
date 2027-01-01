@@ -16,6 +16,8 @@ class PreviewTests(unittest.TestCase):
                 dict(area="working", path="notes.md", text="Original\n"),
                 dict(area="reference", path="notes.md", text="Reference\n"),
             ]))
+            self.thread = memory.create(self.db, "Fixture conversation")
+            chat_projects.bind(self.db, self.thread, self.project)
         self.now = 0
         self.store = project_previews.PreviewStore(lambda: self.now)
         self.session = "b" * 32
@@ -73,9 +75,10 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.text("notes.md"), "Other writer\n")
 
     def test_skill_binding_new_file_and_expiry(self):
+        skill = dict(kind="skill", binding="chosen-origin-and-hash", thread=self.thread, model_revision="model-a")
         with self.assertRaisesRegex(ValueError, "existing"):
-            self.preview(kind="skill", binding="chosen-origin-and-hash", changes={"untargeted.md": "new"})
-        preview = self.preview(kind="skill", binding="chosen-origin-and-hash")
+            self.preview(**skill, changes={"untargeted.md": "new"})
+        preview = self.preview(**skill)
         with self.assertRaisesRegex(ValueError, "skill changed"):
             self.store.apply(self.db, self.session, self.approved(preview, binding="other"))
         with self.assertRaisesRegex(ValueError, "expired or changed"):
@@ -85,6 +88,23 @@ class PreviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expired or changed"):
             self.store.apply(self.db, self.session, self.approved(preview))
         self.assertEqual(self.text("notes.md"), "Original\n")
+
+    def test_skill_approval_is_scoped_to_original_conversation_and_model(self):
+        skill = dict(kind="skill", binding="chosen-origin-and-hash", thread=self.thread, model_revision="model-a")
+        preview = self.preview(**skill)
+        request = self.approved(preview, thread=self.thread, binding=skill["binding"])
+        with self.assertRaisesRegex(ValueError, "model settings changed"):
+            self.store.apply(self.db, self.session, request, model_revision="model-b")
+        preview = self.preview(**skill)
+        request = self.approved(preview, thread="other", binding=skill["binding"])
+        with self.assertRaisesRegex(ValueError, "project conversation"):
+            self.store.apply(self.db, self.session, request, model_revision="model-a")
+        self.assertEqual(self.text("notes.md"), "Original\n")
+        preview = self.preview(**skill)
+        request = self.approved(preview, thread=self.thread, binding=skill["binding"])
+        with self.db:
+            result = self.store.apply(self.db, self.session, request, model_revision="model-a")
+        self.assertEqual(result["status"], "applied")
 
     def test_limits_validate_complete_proposal_before_staging(self):
         with self.assertRaisesRegex(ValueError, "folder and a file"):

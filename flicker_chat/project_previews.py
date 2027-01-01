@@ -70,6 +70,8 @@ class _Preview:
     revision: int
     kind: str
     binding: str | None
+    thread: str | None
+    model_revision: str | None
     checks: tuple
     files: tuple
     preview: str
@@ -96,7 +98,8 @@ class PreviewStore:
             raise ValueError("Reload Flicker Chat to start a browser session.")
         return session, chat_projects._id(project)
 
-    def stage(self, db, *, session, project, revision, changes, kind, binding=None, checks=()):
+    def stage(self, db, *, session, project, revision, changes, kind, binding=None, checks=(),
+              thread=None, model_revision=None):
         key = self._key(session, project)
         chat_projects.check_revision(db, project, revision)
         if kind not in {"skill", "template"}:
@@ -104,7 +107,9 @@ class PreviewStore:
         if kind == "skill":
             if not isinstance(binding, str) or not binding or len(binding) > 256:
                 raise ValueError("Pin the selected skill before previewing.")
-        elif binding is not None:
+            if not isinstance(model_revision, str) or not model_revision or chat_projects.membership(db, thread) != project:
+                raise ValueError("Pin the project conversation and model settings before previewing.")
+        elif binding is not None or thread is not None or model_revision is not None:
             raise ValueError("Unexpected template binding.")
         if not isinstance(changes, dict) or not 0 < len(changes) <= MAX_CHANGES:
             raise ValueError("Choose up to four working files to preview.")
@@ -141,8 +146,9 @@ class PreviewStore:
         edits = tuple(edits)
         checks = (*checks, "Working folder paths and file limits checked", "Base revision and target contents recorded")
         hashes = [edit.hashes() for edit in edits]
-        digest = _sha(json.dumps([project, revision, kind, binding, hashes], ensure_ascii=False, sort_keys=True))
-        preview = _Preview(project, revision, kind, binding, checks, edits, secrets.token_hex(16),
+        digest = _sha(json.dumps([project, revision, kind, binding, thread, model_revision, hashes],
+                                 ensure_ascii=False, sort_keys=True))
+        preview = _Preview(project, revision, kind, binding, thread, model_revision, checks, edits, secrets.token_hex(16),
                            digest, self._clock() + _TTL_SECONDS)
         self._purge()
         if key not in self._pending and len(self._pending) >= MAX_PENDING:
@@ -165,13 +171,18 @@ class PreviewStore:
         del self._pending[key]
         return dict(status="cancelled")
 
-    def apply(self, db, session, data):
+    def apply(self, db, session, data, *, model_revision=None):
         if data.get("approved") is not True:
             raise ValueError("Approve the exact preview before applying it.")
         key, preview = self._match(session, data)
         if data.get("binding") != preview.binding:
             del self._pending[key]
             raise ValueError("The approved skill changed. Create a new preview.")
+        if preview.kind == "skill" and (
+                preview.model_revision != model_revision or preview.thread != data.get("thread")
+                or chat_projects.membership(db, preview.thread) != preview.project):
+            del self._pending[key]
+            raise ValueError("The project conversation or model settings changed. Create a new preview.")
         chat_projects.check_revision(db, preview.project, preview.revision)
         for edit in preview.files:
             try:

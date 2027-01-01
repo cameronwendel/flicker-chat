@@ -328,8 +328,17 @@ class Handler(BaseHTTPRequestHandler):
         ident = data.get("project")
         with self.server.writer, db:
             db.execute("BEGIN IMMEDIATE")
+            if action in ("workflow-status", "workflow-preview"):
+                from . import project_workflows
+                if action == "workflow-status":
+                    return project_workflows.status(db, ident)
+                changes = project_workflows.proposal(db, ident, data)
+                return self.server.project_previews.stage(
+                    db, session=data.get("session"), project=ident, revision=data.get("project_revision"),
+                    changes=changes, kind="template")
             if action == "preview-apply":
-                return self.server.project_previews.apply(db, data.get("session"), data)
+                return self.server.project_previews.apply(db, data.get("session"), data,
+                                                         model_revision=self.server.sessions.get(data.get("session")).revision)
             if action == "preview-cancel":
                 return self.server.project_previews.cancel(data.get("session"), data)
             if action == "list":
