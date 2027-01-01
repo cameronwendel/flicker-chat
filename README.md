@@ -131,14 +131,13 @@ Choose **Chats** to return to personal conversations.
 - **Workflow documents** offers optional ExecPlan and Repo Context templates
   for a user-described repository snapshot, and a checkpoint for any project.
   Enter the repository label, revision and working-tree status yourself; Flicker
-  does not inspect Git or verify those assertions. When you change the binding,
-  documents marked with the earlier revision are shown as stale. Changes to
-  managed project files also make the binding stale until you update it. Review the
-  exact proposed changes before applying them to the managed Working folder.
-  Existing document contents are preserved by appending a new section. The
-  `.flicker/` folder is excluded from automatic file recall; open a document
-  and explicitly attach it if you want to include it in a message. These files
-  are included in project downloads and exports.
+  does not inspect Git or verify those assertions. A revision checkpoint records
+  the binding but does not update or verify earlier notes. Changes to other
+  managed project files make the binding stale until you update it. Review each
+  proposed addition before applying it; existing text is preserved. Opted-in
+  workflow documents are excluded from automatic recall, while unrelated files
+  retain their existing behavior. Open a workflow document and explicitly attach
+  it to include it in a message. Project downloads and exports include the files.
 - **Privacy & data** can export projects, instructions and files, and the
   archive backup includes all project data. Deleting a project deletes its
   chats and files after confirmation. A file excerpt already incorporated in

@@ -294,8 +294,9 @@ def excerpts(db, project, query, selected=None):
         if terms:
             ranked = []
             for row in db.execute("SELECT area,path,text,sha256 FROM project_files WHERE project=?", (project,)):
-                # Workflow documents are opt-in, never selected automatically.
-                if row["path"].startswith(".flicker/"):
+                # Only opted-in workflow files are excluded; legacy project files retain recall.
+                from . import project_workflows
+                if project_workflows.is_workflow_file(row["area"], row["path"], row["text"]):
                     continue
                 path_terms = set(recall._words(row["path"]))
                 text_terms = set(recall._words(row["text"]))

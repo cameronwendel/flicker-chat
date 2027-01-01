@@ -35,19 +35,63 @@ class ProjectWorkflowTests(unittest.TestCase):
         self.assertFalse(entry['stale'])
         self.save(self.proposal('binding', repository='sample', revision='def456', dirty='modified'))
         self.assertTrue(workflows.status(self.db, self.project)['templates'][0]['stale'])
-        self.assertIn('Handwritten decision.', self.proposal('execplan')['.flicker/EXECPLAN.md'])
+        updated = self.proposal('execplan')['.flicker/EXECPLAN.md']
+        self.assertTrue(updated.startswith(change['.flicker/EXECPLAN.md']))
+        self.assertEqual(0, updated.count('## Goal'))
+        self.assertIn('## Repository revision checkpoint', updated)
+        self.save({'.flicker/EXECPLAN.md': updated})
+        self.assertFalse(workflows.status(self.db, self.project)['templates'][0]['stale'])
         self.save({'src/example.txt': 'changed snapshot'})
         self.assertTrue(workflows.status(self.db, self.project)['snapshot_changed'])
         with self.assertRaisesRegex(ValueError, 'Managed project files changed'):
             self.proposal('context')
 
-    def test_checkpoint_and_untrusted_metadata_do_not_trigger_recall(self):
-        self.save(self.proposal('checkpoint'))
-        self.save({workflows.BINDING: '{invalid', '.flicker/notes.md': 'zephyr uncommon secret'})
+    def test_generated_template_revision_adds_checkpoint_not_second_scaffold(self):
+        self.save(self.proposal('binding', repository='sample', revision='abc', dirty='clean'))
+        initial = self.proposal('execplan')['.flicker/EXECPLAN.md']
+        self.assertEqual(1, initial.count('## Goal'))
+        self.save({'.flicker/EXECPLAN.md': initial + '\nUser-authored decision.\n'})
+        self.save(self.proposal('binding', repository='sample', revision='def', dirty='modified'))
+        updated = self.proposal('execplan')['.flicker/EXECPLAN.md']
+        self.assertTrue(updated.startswith(initial + '\nUser-authored decision.\n'))
+        self.assertEqual(1, updated.count('## Goal'))
+        self.assertIn('## Repository revision checkpoint', updated)
+
+    def test_old_files_keep_recall_and_only_opted_in_working_files_are_excluded(self):
+        self.save({workflows.BINDING: '{invalid quasar',
+                   '.flicker/notes.md': 'zephyr uncommon secret',
+                   '.flicker/EXECPLAN.md': 'legacy aurora decision'})
         self.assertIsNone(workflows.status(self.db, self.project)['binding'])
-        self.assertEqual([], chat_projects.excerpts(self.db, self.project, 'zephyr uncommon secret'))
-        row = chat_projects.read_file(self.db, self.project, dict(area='working', path='.flicker/notes.md'))
-        self.assertEqual('zephyr uncommon secret', chat_projects.excerpts(self.db, self.project, 'zephyr', [row])[0]['text'])
+        self.assertEqual('.flicker/notes.md', chat_projects.excerpts(self.db, self.project, 'zephyr uncommon secret')[0]['path'])
+        self.assertEqual('.flicker/EXECPLAN.md', chat_projects.excerpts(self.db, self.project, 'aurora decision')[0]['path'])
+        with self.db:
+            revision = chat_projects.get(self.db, self.project)['revision']
+            chat_projects.change_files(self.db, self.project, dict(project_revision=revision, files=[
+                dict(area='reference', path='.flicker/EXECPLAN.md', text='legacy nebula citation')]), 'add-files')
+        self.assertEqual('reference', chat_projects.excerpts(self.db, self.project, 'nebula citation')[0]['area'])
+        self.save(self.proposal('checkpoint'))
+        self.assertEqual([], chat_projects.excerpts(self.db, self.project, 'Current state Next steps Decisions blockers'))
+        row = chat_projects.read_file(self.db, self.project, dict(area='working', path=workflows.TEMPLATES['checkpoint'][0]))
+        self.assertEqual(row['path'], chat_projects.excerpts(self.db, self.project, 'state', [row])[0]['path'])
+
+    def test_unmanaged_binding_cannot_be_overwritten(self):
+        for text in ('{invalid', '{"repository":"user document"}',
+                     '{"format":"unknown","repository":"legacy"}'):
+            with self.subTest(text=text):
+                self.save({workflows.BINDING: text})
+                with self.assertRaisesRegex(ValueError, 'unrecognized file'):
+                    self.proposal('binding', repository='sample', revision='abc', dirty='unknown')
+                self.assertEqual(text, chat_projects.read_file(self.db, self.project,
+                                 dict(area='working', path=workflows.BINDING))['text'])
+
+    def test_unrelated_dot_flicker_files_are_in_snapshot(self):
+        self.save({'.flicker/notes.md': 'one'})
+        self.save(self.proposal('binding', repository='sample', revision='abc', dirty='clean'))
+        self.assertFalse(workflows.status(self.db, self.project)['snapshot_changed'])
+        self.save({'.flicker/notes.md': 'two'})
+        self.assertTrue(workflows.status(self.db, self.project)['snapshot_changed'])
+        with self.assertRaisesRegex(ValueError, 'Managed project files changed'):
+            self.proposal('execplan')
 
     def test_revision_and_inputs_are_checked(self):
         with self.assertRaisesRegex(ValueError, 'Project changed'):

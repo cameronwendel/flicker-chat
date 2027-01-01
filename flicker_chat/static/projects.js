@@ -386,7 +386,7 @@ async function projectWorkflows(project) {
     const result = await api('projects-workflow-status', {project:project.id});
     if (!panel.isConnected) return;
     status.textContent = '';
-    panel.insertBefore(el('p','subtle', 'These optional documents live in the project’s Working folder. They are not selected automatically for model context. The repository information is supplied by you and is not verified by Git.'), status);
+    panel.insertBefore(el('p','subtle', 'Opted-in workflow documents live in the Working folder and are not selected automatically for model context. Repository details are user supplied. A matching revision checkpoint does not verify or update document contents.'), status);
     const binding = result.binding;
     panel.insertBefore(el('p','', binding ?
       'Repository: ' + binding.repository + ' · Revision: ' + binding.revision + ' · Working tree: ' + binding.dirty + ' (all user reported)' :
@@ -395,9 +395,9 @@ async function projectWorkflows(project) {
     panel.insertBefore(buttonAction(binding ? 'Change repository revision' : 'Bind repository revision', () => projectWorkflowBinding(project, binding)), status);
     for (const template of result.templates) {
       const line = el('div','projectActions');
-      const stateLabel = template.exists ? (template.stale === true ? ' · Revision changed or unknown' : template.stale === false ? ' · Current revision' : ' · Exists') : ' · Not created';
+      const stateLabel = template.exists ? (template.stale === true ? ' · Checkpoint revision changed or unknown' : template.stale === false ? ' · Latest checkpoint matches binding; contents unverified' : ' · Exists') : ' · Not created';
       line.append(el('span','',template.label + stateLabel),
-        buttonAction(template.exists ? 'Preview addition' : 'Preview template', () => projectWorkflowPreview(project, {workflow:template.kind})));
+        buttonAction(template.exists ? (template.kind === 'checkpoint' ? 'Preview addition' : 'Preview revision checkpoint') : 'Preview template', () => projectWorkflowPreview(project, {workflow:template.kind})));
       panel.insertBefore(line, status);
     }
     focusFirstDialogControl(true);

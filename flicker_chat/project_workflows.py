@@ -8,6 +8,8 @@ import re
 from . import chat_projects
 
 BINDING = '.flicker/repository.json'
+_BINDING_FORMAT = 'flicker-workflow-binding-v1'
+_CHECKPOINT_MARKER = '<!-- flicker-workflow-checkpoint: v1 -->'
 TEMPLATES = {
     'execplan': ('.flicker/EXECPLAN.md', 'ExecPlan', '## Goal\n\n## Progress\n\n## Decisions\n\n## Steps\n\n## Validation\n\n## Recovery\n'),
     'context': ('.flicker/REPO_CONTEXT.md', 'Repository context', '## Purpose\n\n## Current state\n\n## Decisions\n\n## Validation and open questions\n'),
@@ -27,14 +29,14 @@ def _read(db, project, path):
     return row['text'] if row else None
 
 
-def binding(db, project):
-    """Parse an untrusted project file only as display data, never authority."""
-    text = _read(db, project, BINDING)
+def _parse_binding(text):
+    """Recognize the versioned format; all contents remain untrusted."""
     if text is None:
         return None
     try:
         item = json.loads(text)
-        if type(item) is not dict or set(item) != {'repository', 'revision', 'dirty', 'snapshot_sha256'}:
+        if (type(item) is not dict or set(item) != {'format', 'repository', 'revision', 'dirty', 'snapshot_sha256'}
+                or item['format'] != _BINDING_FORMAT):
             return None
         repository = _field(item['repository'], 'repository label')
         revision = _field(item['revision'], 'repository revision')
@@ -47,6 +49,23 @@ def binding(db, project):
         return None
 
 
+def binding(db, project):
+    return _parse_binding(_read(db, project, BINDING))
+
+
+def is_workflow_file(area, path, text):
+    """Only explicitly opted-in working documents are omitted from auto recall."""
+    if area != 'working':
+        return False
+    if path == BINDING:
+        return _parse_binding(text) is not None
+    if path == TEMPLATES['checkpoint'][0]:
+        return _CHECKPOINT_MARKER in text.splitlines()
+    if path in (TEMPLATES['execplan'][0], TEMPLATES['context'][0]):
+        return bool(_MARKER.search(text))
+    return False
+
+
 def _fingerprint(item):
     import hashlib
     return hashlib.sha256(json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -55,7 +74,7 @@ def _fingerprint(item):
 def _snapshot(db, project):
     # Fingerprint selected managed copies, never inspect the host filesystem.
     rows = [(row['area'], row['path'], row['sha256']) for row in chat_projects.files(db, project)
-            if not row['path'].startswith('.flicker/')]
+            if not (row['area'] == 'working' and row['path'] in {BINDING, *(entry[0] for entry in TEMPLATES.values())})]
     import hashlib
     return hashlib.sha256(json.dumps(rows, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
@@ -80,7 +99,10 @@ def proposal(db, project, data):
     chat_projects.check_revision(db, project, data.get('project_revision'))
     action = data.get('workflow')
     if action == 'binding':
-        item = dict(repository=_field(data.get('repository'), 'repository label'),
+        existing = _read(db, project, BINDING)
+        if existing is not None and _parse_binding(existing) is None:
+            raise ValueError('The repository metadata path contains an unrecognized file. Move or rename it before binding.')
+        item = dict(format=_BINDING_FORMAT, repository=_field(data.get('repository'), 'repository label'),
                     revision=_field(data.get('revision'), 'repository revision'), dirty=data.get('dirty'),
                     snapshot_sha256=_snapshot(db, project))
         if item['dirty'] not in ('clean', 'modified', 'unknown'):
@@ -102,5 +124,9 @@ def proposal(db, project, data):
                  + 'Repository (user supplied, not verified): ' + json.dumps(current['repository'], ensure_ascii=False) + '\n'
                  + 'Revision (user supplied, not verified): ' + json.dumps(current['revision'], ensure_ascii=False) + '\n'
                  + 'Working tree (user reported, not verified): ' + current['dirty'] + '\n\n')
-    addition = '# ' + title + '\n\n' + stamp + sections
+    if existing and action != 'checkpoint':
+        # A revision checkpoint does not imply prior notes were reviewed or updated.
+        addition = '## Repository revision checkpoint\n\n' + stamp
+    else:
+        addition = '# ' + title + '\n\n' + (_CHECKPOINT_MARKER + '\n\n' if action == 'checkpoint' else stamp) + sections
     return {path: existing + ('\n\n' if existing and not existing.endswith('\n\n') else '') + addition}
