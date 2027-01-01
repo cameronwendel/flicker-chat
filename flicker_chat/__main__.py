@@ -4,6 +4,7 @@ import argparse
 import json
 import mimetypes
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -724,6 +725,8 @@ def run_maintenance(parser, options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--demo", action="store_true",
+                        help="Run the North Point recall and correction demo in memory and exit. Use alone.")
     parser.add_argument("--db", type=Path, help="Archive path (app default: .data/harness.sqlite3)")
     maintenance = parser.add_mutually_exclusive_group()
     maintenance.add_argument("--backup-to", type=Path, metavar="NEW", help="Back up the specified --db and exit")
@@ -756,6 +759,11 @@ def main():
     parser.add_argument("--embedding-revision", default="unversioned")
     parser.add_argument("--embedding-threshold", type=float, default=0.50)
     options = parser.parse_args()
+    if options.demo:
+        if sys.argv[1:] != ["--demo"]:
+            parser.error("Use --demo alone. It runs in memory without an archive or model.")
+        from . import demo
+        return demo.run()
     if options.headless and not options.agent_mode:
         parser.error("--headless requires --agent-mode and an explicit --db.")
     if options.recovery_backup is not None and options.upgrade_from is None:
