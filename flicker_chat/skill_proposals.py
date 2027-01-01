@@ -95,7 +95,8 @@ def propose(snapshot, path, task, selected, config, check_live):
         raise ValueError("The local model did not return a complete single-file proposal.") from None
     return {"path": path, "content": replacement,
             "skill": {k: chosen[k] for k in ("name", "origin", "sha256")},
-            "checks": ["input budget", "local model response"], "tests_run": 0}
+            "checks": ["Browser-reported skill origin, supplied text hash checked",
+                       "input budget", "local model response"], "tests_run": 0}
 
 
 def stage(server, db, data):

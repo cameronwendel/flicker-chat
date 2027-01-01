@@ -223,7 +223,7 @@ def _macos_api():
     return list_pids, task_info, TaskInfo
 
 
-def _macos_samples(pgids):
+def _macos_samples(pgids, *, probe_pid=None):
     """Read only the requested groups with macOS libproc."""
     import ctypes
     import errno
@@ -246,7 +246,7 @@ def _macos_samples(pgids):
                 if capacity > 131072:
                     raise SamplingUnavailable("Process group exceeds the sampling limit.")
             for pid in pids[:size // ctypes.sizeof(ctypes.c_int)]:
-                if pid <= 0:
+                if pid <= 0 or (probe_pid is not None and pid != probe_pid):
                     continue
                 try:
                     if os.getpgid(pid) != pgid:
@@ -358,11 +358,11 @@ def _fresh_group_evidence(pgid):
         SamplingUnavailable("Fresh group scan is unavailable on this platform."),))
 
 
-def _samples(pgids=()):
+def _samples(pgids=(), *, probe_pid=None):
     if sys.platform == "linux":
         return _linux_samples()
     if sys.platform == "darwin":
-        return _macos_samples(pgids)
+        return _macos_samples(pgids, probe_pid=probe_pid)
     raise SamplingUnavailable("Process sampling is unsupported on this platform.")
 
 
@@ -480,9 +480,13 @@ class ResourceWatchdog:
             raise RuntimeError("Watchdog cannot be restarted.")
         # Fail before the caller launches a process if sampling is unavailable.
         try:
-            sample = _samples((os.getpgrp(),))
-            if os.getpgrp() not in sample:
-                raise SamplingUnavailable("The current process group cannot be sampled.")
+            # The launcher may share a group with protected macOS processes.
+            # Exercise enumeration and RSS on ourselves. Attached groups
+            # always require a full sample, including every live member.
+            pgid = os.getpgrp()
+            sample = _samples((pgid,), probe_pid=os.getpid())
+            if pgid not in sample:
+                raise SamplingUnavailable("The current process cannot be sampled.")
         except Exception as exc:
             raise SamplingUnavailable("Process sampling is unavailable.") from exc
         self._thread = threading.Thread(target=self._work, name="flicker-resource-watchdog")

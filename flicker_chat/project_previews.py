@@ -80,7 +80,11 @@ class _Preview:
 
 
 class PreviewStore:
-    """Access under the app's writer lock, with a transaction on write paths."""
+    """Review managed copies under the writer lock and a write transaction.
+
+    The browser session only correlates a pending edit. It cannot authenticate
+    an owner or issue a grant for an agent, plugin or host filesystem action.
+    """
 
     def __init__(self, clock=time.monotonic):
         self._clock = clock
@@ -175,13 +179,14 @@ class PreviewStore:
         if data.get("approved") is not True:
             raise ValueError("Approve the exact preview before applying it.")
         key, preview = self._match(session, data)
+        # Consume only an exact, explicitly approved match. A stale input
+        # or failed transaction requires a fresh review, even after rollback.
+        del self._pending[key]
         if data.get("binding") != preview.binding:
-            del self._pending[key]
             raise ValueError("The approved skill changed. Create a new preview.")
         if preview.kind == "skill" and (
                 preview.model_revision != model_revision or preview.thread != data.get("thread")
                 or chat_projects.membership(db, preview.thread) != preview.project):
-            del self._pending[key]
             raise ValueError("The project conversation or model settings changed. Create a new preview.")
         chat_projects.check_revision(db, preview.project, preview.revision)
         for edit in preview.files:
@@ -194,7 +199,6 @@ class PreviewStore:
         writes = [dict(area="working", path=edit.path, text=edit.text) for edit in preview.files]
         chat_projects._save_files(db, preview.project, writes, overwrite=True)
         chat_projects._advance(db, preview.project)
-        del self._pending[key]
         project = chat_projects.get(db, preview.project)
         return dict(status="applied", project=project, files=chat_projects.files(db, preview.project),
                     receipt=dict(preview=preview.preview, digest=preview.digest, kind=preview.kind,

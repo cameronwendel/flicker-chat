@@ -438,12 +438,19 @@ async function projectWorkflowPreview(project, data) {
       panel.insertBefore(el('pre','projectFileText',file.diff),status);
     }
     const approve = buttonAction('Approve and apply changes', async () => {
-      approve.disabled = true;
+      approve.disabled = cancel.disabled = true;
       try {
         await api('projects-preview-apply', {project:project.id, preview:preview.preview, digest:preview.digest, approved:true});
         if (state.project?.id === project.id) { projectAttachments = []; await load('state'); }
         if (panel.isConnected && dialog.open) projectDetail(project.id);
-      } catch (err) { status.textContent = err.message; approve.disabled = false; }
+      } catch (err) {
+        // An apply attempt can consume the preview even when the write fails.
+        status.textContent = err.message;
+        approve.remove();
+        const refresh = buttonAction('Reload project', () => projectDetail(project.id));
+        cancel.replaceWith(refresh);
+        if (panel.isConnected && dialog.open) refresh.focus();
+      }
     },'correct');
     const cancel = buttonAction('Cancel preview', async () => {
       try { await api('projects-preview-cancel', {project:project.id,preview:preview.preview,digest:preview.digest}); projectWorkflows(project); }

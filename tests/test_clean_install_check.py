@@ -142,7 +142,7 @@ def steps_by_name(report):
 class CommandBuilderTests(unittest.TestCase):
     def test_venv_command_is_without_pip(self):
         command = cic.venv_create_command("/opt/python/bin/python3", "/tmp/venv-x")
-        self.assertEqual(command, ["/opt/python/bin/python3", "-m", "venv",
+        self.assertEqual(command, ["/opt/python/bin/python3", "-I", "-B", "-m", "venv",
                                    "--without-pip", "/tmp/venv-x"])
         self.assertNotIn(" install", " ".join(command))
 
@@ -633,7 +633,7 @@ class RunCheckTests(unittest.TestCase):
         staged_calls = [c for c in runner.calls
                         if c["cwd"] and "src" in Path(c["cwd"]).name]
         for call in runner.calls:
-            if call["argv"] and call["argv"][0].endswith("python"):
+            if call["argv"] and call["argv"][0] != "git":
                 self.assertIn("-B", call["argv"], call)
                 self.assertIn("-I", call["argv"], call)
                 self.assertIn(call["argv"][1], ("-I", "-S"), call)

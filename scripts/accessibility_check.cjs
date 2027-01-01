@@ -396,7 +396,18 @@ app.main()
     await audit('project-workflow-preview');
     await click('Approve and apply changes');
     await click('Workflow documents');
-    await page.locator('.projectActions').filter({hasText:'ExecPlan'}).getByRole('button',{name:'Preview template'}).click();
+    const execPlan = page.locator('.projectActions').filter({hasText:'ExecPlan'}).getByRole('button',{name:'Preview template'});
+    const staging = page.waitForResponse(response => response.url().endsWith('/api/projects-workflow-preview'));
+    await execPlan.click();
+    const {project, preview, digest} = await (await staging).json();
+    // Invalidate a staged approval before the click, then recover via a fresh review.
+    await page.evaluate(data => api('projects-preview-cancel', data), {project, preview, digest});
+    await click('Approve and apply changes');
+    await page.getByText('This preview expired or changed.', {exact:false}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Approve and apply changes'}).count(), 0);
+    await click('Reload project');
+    await click('Workflow documents');
+    await execPlan.click();
     assert.match(await page.locator('.projectFileText').innerText(), /abc123/);
     await click('Approve and apply changes');
     await page.getByRole('button',{name:/EXECPLAN.md/}).waitFor();
@@ -433,6 +444,7 @@ app.main()
     }
 
     await stageSkill();
+    await page.getByText('Browser-reported skill origin:',{exact:false}).waitFor();
     await audit('project-skill-preview');
     fs.writeFileSync(skillPath,'Changed after preview.');
     await page.getByLabel('Reselect the skill folder').setInputFiles(skillsPath);
@@ -445,7 +457,7 @@ app.main()
     await stageSkill(retrySkillsPath);
     await page.getByLabel('Reselect the skill folder').setInputFiles(retrySkillsPath);
     await click('Approve and apply');
-    await page.getByText('Applied. Checks:',{exact:false}).waitFor();
+    await page.getByText('Applied. Checks: Browser-reported skill origin, supplied text hash checked',{exact:false}).waitFor();
     await page.keyboard.press('Escape');
     await page.click('#projectDetail');
     await page.getByRole('button',{name:/drafts\/next[.]md/}).click();

@@ -1,6 +1,6 @@
 """Offline clean-venv source smoke check (no Docker, no installs, no network).
 
-Creates a ``python -m venv --without-pip`` in a temporary directory, stages a
+Creates a ``python -I -B -m venv --without-pip`` in a temporary directory, stages a
 copy of the ``flicker_chat`` package and a focused offline test subset
 *outside* the repository, then runs the staged code with that venv's python
 under ``-I -B`` with a temporary HOME/TMPDIR and no PYTHONPATH reliance.
@@ -116,7 +116,7 @@ def _tail(result):
 
 
 def venv_create_command(python_exe, venv_dir):
-    return [str(python_exe), "-m", "venv", "--without-pip", str(venv_dir)]
+    return [str(python_exe), "-I", "-B", "-m", "venv", "--without-pip", str(venv_dir)]
 
 
 def venv_python_path(venv_dir):

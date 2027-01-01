@@ -45,6 +45,7 @@ class ProjectPageTests(unittest.TestCase):
     def test_cursor_binds_operation_scope_snapshot_and_limits(self):
         first = self.project.search_page("match", limit=1)
         cursor = first.next_cursor
+        tampered = ("B" if cursor.startswith("A") else "A") + cursor[1:]
         self.assertEqual(first, self.project.search_page("match", limit=1))
         for action in (
             lambda: self.project.search_page("other", limit=1, cursor=cursor),
@@ -53,7 +54,7 @@ class ProjectPageTests(unittest.TestCase):
             lambda: self.project.search_page("match", limit=1, max_bytes=2048, cursor=cursor),
             lambda: self.project.tree_page(limit=1, cursor=cursor),
             lambda: self.project.glob_page("**", limit=1, cursor=cursor),
-            lambda: self.project.search_page("match", limit=1, cursor="A" + cursor[1:]),
+            lambda: self.project.search_page("match", limit=1, cursor=tampered),
             lambda: self.project.search_page("match", limit=1, cursor=cursor + "="),
             lambda: ProjectSnapshot.create("other", dict(self.project.files)).search_page(
                 "match", limit=1, cursor=cursor),
