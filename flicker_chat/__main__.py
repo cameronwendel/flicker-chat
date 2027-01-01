@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import archive, audit, backup, calibration, chat_formats, chat_imports, chat_projects, chat_trace, privacy_policy
+from . import archive, audit, backup, calibration, chat_formats, chat_imports, chat_projects, chat_trace, privacy_policy, project_previews
 from . import knowledge, ledger, memory, oauth, providers, recall, routing, semantic
 from .settings import Connection, EmbeddingConnection, Sessions, KEY_NAMES, control_support
 
@@ -160,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(memory.encode(study_report()))
         name = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css",
                 "/routing.js": "routing.js", "/routing.css": "routing.css",
-                "/projects.js": "projects.js"}.get(self.path)
+                "/projects.js": "projects.js", "/skills.js": "skills.js"}.get(self.path)
         if name is None:
             return self.reply(b"{}", 404)
         self.reply((STATIC / name).read_bytes(), mime=mimetypes.guess_type(name)[0])
@@ -328,6 +328,19 @@ class Handler(BaseHTTPRequestHandler):
         ident = data.get("project")
         with self.server.writer, db:
             db.execute("BEGIN IMMEDIATE")
+            if action in ("workflow-status", "workflow-preview"):
+                from . import project_workflows
+                if action == "workflow-status":
+                    return project_workflows.status(db, ident)
+                changes = project_workflows.proposal(db, ident, data)
+                return self.server.project_previews.stage(
+                    db, session=data.get("session"), project=ident, revision=data.get("project_revision"),
+                    changes=changes, kind="template")
+            if action == "preview-apply":
+                return self.server.project_previews.apply(db, data.get("session"), data,
+                                                         model_revision=self.server.sessions.get(data.get("session")).revision)
+            if action == "preview-cancel":
+                return self.server.project_previews.cancel(data.get("session"), data)
             if action == "list":
                 return dict(projects=chat_projects.list_projects(db))
             if action == "detail":
@@ -366,6 +379,9 @@ class Handler(BaseHTTPRequestHandler):
         session = data.get("session")
         sessions = self.server.sessions
         config = sessions.get(session)
+        if self.path == "/api/projects-skill-propose":
+            from . import skill_proposals
+            return skill_proposals.stage(self.server, db, data)
         if self.path.startswith("/api/projects-"):
             return self.project_action(db, data)
         if self.path.startswith(("/api/import", "/api/traces", "/api/chat-export", "/api/privacy")):
@@ -804,6 +820,7 @@ def run_server(options, config, embedding, admission):
         server.daemon_threads = False
         server.sessions = Sessions(config)
         server.previews = chat_imports.Previews()
+        server.project_previews = project_previews.PreviewStore()
         server.store_preview = not getattr(options, "no_request_preview", False)
         with _open_archive(admission) as db, db:
             if chat_trace.available(db):

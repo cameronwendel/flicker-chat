@@ -19,6 +19,15 @@ class Mock:
     def request(self, method, path, body, headers):
         data = json.loads(body)
         self.effort = data.get("reasoning_effort", data.get("reasoning", {}).get("effort", "default"))
+        self.proposal = False
+        messages = data.get("messages", [])
+        if len(messages) == 2 and '"proposal_contract":' in messages[1].get("content", ""):
+            one_shot = json.loads(messages[1]["content"])
+            if not self.target.startswith("loopback:") or "tools" in data or set(one_shot) != {"task", "skill", "source", "proposal_contract"}:
+                raise ValueError("Unexpected skill transport or request context")
+            if one_shot["source"] != {"path": "drafts/next.md", "content": "Next task. Confirm the wall height."}:
+                raise ValueError("Skill received the wrong working file")
+            self.proposal = True
 
     def getresponse(self):
         return self
@@ -27,6 +36,9 @@ class Mock:
         return None
 
     def read(self, n):
+        if self.proposal:
+            return json.dumps({"choices": [{"finish_reason": "stop", "message": {
+                "role": "assistant", "content": "Reviewed wall height.\\n"}}]}).encode()
         if self.target == "api.anthropic.com":
             return json.dumps({
                 "content": [{"type": "text", "text": "Synthetic project response"}],
@@ -350,6 +362,96 @@ app.main()
     await page.waitForSelector('#chat .exchange');
     assert.match(await page.locator('#chat').innerText(), /reference\/specs\/layout.md/);
     await audit('project-chat');
+    await page.click('#archive');
+    const [markdown] = await Promise.all([
+      page.waitForEvent('download'), click('Download current chat Markdown'),
+    ]);
+    assert.match(fs.readFileSync(await markdown.path(), 'utf8'), /## You\s+What is the wall height/);
+    const [native] = await Promise.all([
+      page.waitForEvent('download'), click('Export current chat JSON'),
+    ]);
+    const nativePath = path.join(dir, 'native.json');
+    await native.saveAs(nativePath);
+    await click('Import or browse chats');
+    await click('Import chats');
+    await page.locator('#importFile').setInputFiles(nativePath);
+    await page.getByText('1 chats · 1 new', { exact: false }).waitFor();
+    await audit('native-import-preview');
+    await page.getByLabel('I have the authority to import and store the selected chats on this device.').check();
+    await click('Import selected');
+    await click('Browse imported chats');
+    await page.getByRole('button',{name:/Flicker Chat.*Flicker native/}).click();
+    await page.getByText('Native correction and evidence provenance').waitFor();
+    await page.getByText('Native correction and evidence provenance').click();
+    await audit('native-import-provenance');
+    await page.keyboard.press('Escape');
+
+    await page.click('#projectDetail');
+    await click('Workflow documents');
+    await click('Bind repository revision');
+    await page.getByLabel('Repository label').fill('Fixture repository');
+    await page.getByLabel('Repository revision or commit').fill('abc123');
+    await click('Preview binding');
+    await page.getByRole('button',{name:'Approve and apply changes'}).waitFor();
+    await audit('project-workflow-preview');
+    await click('Approve and apply changes');
+    await click('Workflow documents');
+    await page.locator('.projectActions').filter({hasText:'ExecPlan'}).getByRole('button',{name:'Preview template'}).click();
+    assert.match(await page.locator('.projectFileText').innerText(), /abc123/);
+    await click('Approve and apply changes');
+    await page.getByRole('button',{name:/EXECPLAN.md/}).waitFor();
+    await page.keyboard.press('Escape');
+
+    await page.click('#configure');
+    await page.selectOption('#provider','local');
+    await page.fill('#model','synthetic-local-skill');
+    await page.click('#apply');
+    await page.waitForSelector('dialog',{state:'hidden'});
+    const skillsPath = path.join(dir,'skills');
+    fs.mkdirSync(path.join(skillsPath,'review'),{recursive:true});
+    const skillPath = path.join(skillsPath,'review','SKILL.md');
+    fs.writeFileSync(skillPath,'Review only the selected text.');
+    // Exercise the directory-input path even on a browser with live handles.
+    await page.evaluate(() => Object.defineProperty(window,'showDirectoryPicker',{value:undefined, configurable:true}));
+    await page.click('#projectDetail');
+    await click('Choose skill folder');
+    await page.getByLabel('Select a skill folder').setInputFiles(skillsPath);
+    await page.getByText('1 skills found.',{exact:false}).waitFor();
+    await page.keyboard.press('Escape');
+
+    async function stageSkill(folder = skillsPath) {
+      await page.fill('#input','/review Review the working draft.');
+      await page.keyboard.press('Enter');
+      await page.getByLabel('Working file to edit').selectOption('drafts/next.md');
+      await page.getByLabel('Reselect the skill folder').setInputFiles(folder);
+      await click('Generate proposal');
+      const approval = page.getByRole('button',{name:'Approve and apply',exact:true});
+      await approval.waitFor().catch(async error => {
+        throw new Error(await page.locator('.projectStatus').innerText(), {cause:error});
+      });
+      assert.match(await page.locator('.projectFileText').innerText(), /[+]Reviewed wall height/);
+    }
+
+    await stageSkill();
+    await audit('project-skill-preview');
+    fs.writeFileSync(skillPath,'Changed after preview.');
+    await page.getByLabel('Reselect the skill folder').setInputFiles(skillsPath);
+    await click('Approve and apply');
+    await page.getByText('Select the same unchanged skill folder.',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    const retrySkillsPath = path.join(dir,'retry','skills');
+    fs.mkdirSync(path.join(retrySkillsPath,'review'),{recursive:true});
+    fs.writeFileSync(path.join(retrySkillsPath,'review','SKILL.md'),'Review only the selected text.');
+    await stageSkill(retrySkillsPath);
+    await page.getByLabel('Reselect the skill folder').setInputFiles(retrySkillsPath);
+    await click('Approve and apply');
+    await page.getByText('Applied. Checks:',{exact:false}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.click('#projectDetail');
+    await page.getByRole('button',{name:/drafts\/next[.]md/}).click();
+    await page.locator('.projectFileText').waitFor();
+    assert.match(await page.locator('.projectFileText').innerText(), /Reviewed wall height/);
+    await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 320, height: 640 });
     await page.click('#menu');
     await page.click('#projectDetail');

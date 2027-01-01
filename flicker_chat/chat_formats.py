@@ -11,7 +11,7 @@ import stat
 import zipfile
 import zlib
 
-from . import activity_formats
+from . import activity_formats, native_portability
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_MEMBERS = 256
@@ -199,7 +199,12 @@ def _conversation(item):
             'active_id': active, 'messages': messages, 'warnings': sorted(warnings)}
 
 
-def _records(data):
+def _records(data, max_conversations=None):
+    if max_conversations is None:
+        max_conversations = MAX_CONVERSATIONS
+    native = native_portability.records(data, max_conversations=max_conversations)
+    if native is not None:
+        return native
     if isinstance(data, dict):
         if isinstance(data.get('conversations'), list):
             data = data['conversations']
@@ -207,7 +212,7 @@ def _records(data):
             data = [data]
     if not isinstance(data, list) or not data:
         raise ValueError('Unsupported conversation format')
-    if len(data) > MAX_CONVERSATIONS or any(not isinstance(item, dict) for item in data):
+    if len(data) > max_conversations or any(not isinstance(item, dict) for item in data):
         raise ValueError('Malformed or oversized conversation list')
     if data[0].get("products") == ["Gemini Apps"]:
         return activity_formats.parse_activity(data)
@@ -257,12 +262,17 @@ def parse(raw: bytes) -> list:
                     raise ValueError('Archive has no supported JSON or exceeds size limit')
                 result = []
                 for member in selected:
-                    result.extend(_records(_json(archive.read(member))))
+                    result.extend(_records(_json(archive.read(member)), MAX_CONVERSATIONS - len(result)))
                     if len(result) > MAX_CONVERSATIONS or sum(len(c['messages']) for c in result) > MAX_MESSAGES:
                         raise ValueError('Export exceeds conversation or message limit')
                 if len(selected) != len(members):
                     for conversation in result:
-                        conversation['warnings'].append('Other archive entries omitted')
+                        if 'native_chat' in conversation:
+                            # Wrapper warnings are preview-only and must not change
+                            # the identity of an identical native conversation.
+                            conversation.setdefault('transport_warnings', []).append('Other archive entries omitted')
+                        else:
+                            conversation['warnings'].append('Other archive entries omitted')
                 return result
         if not raw.lstrip(b'\xef\xbb\xbf \t\r\n').startswith((b'[', b'{')):
             return activity_formats.parse_csv(raw)

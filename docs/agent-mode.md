@@ -295,3 +295,25 @@ printf '%s\n' '{"code":"x=42"}' '{"code":"print(x)"}' |
   Shared pages may count twice, short spikes can escape observation and
   detached processes can escape supervision. No hard memory ceiling is
   guaranteed. Unavailable sampling blocks supervised work.
+
+## Declarative skills in project chat
+
+In an ordinary project chat, open Project and choose **Choose skill folder**.
+The browser reads bounded `SKILL.md` files from that folder and shows their
+origins and SHA-256 revisions. Folder access stays in that tab. When a live
+read-only directory handle is unavailable, reselect the same folder before
+generating and again before approving.
+
+Enter `/skill-name task` and choose one Working folder file. If names collide,
+choose an origin. One request sends the task, selected skill text and file to
+the configured trusted local model. This preview uses a separate request from
+chat history and recall. The local endpoint can have its own retention policy.
+
+Compare the complete replacement with the managed file in the diff. Approval
+applies only the reviewed replacement to the managed copy. The project,
+conversation, model settings and file revision must still match. The browser
+rechecks the skill folder immediately before approval using the live handle or
+the files you reselect. The review lists which checks ran. Tests run: zero.
+Use **Cancel proposal** to discard the preview. Pending edits expire after ten
+minutes or when the app closes. Download the Working folder if you want the
+edited copy outside Flicker.

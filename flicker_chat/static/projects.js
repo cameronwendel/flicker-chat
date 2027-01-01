@@ -239,7 +239,9 @@ async function projectDetail(id = state.project?.id) {
         dialog.close();
         return load('new', {project:id});
       },'correct'));
+    if (state.project?.id === id) actions.append(buttonAction('Choose skill folder', chooseSkillFolder));
     body.append(actions);
+    body.append(buttonAction('Workflow documents', () => projectWorkflows(project)));
     if (state.project?.id === id) {
       body.append(el('p','subtle','Relevant excerpts can be recalled automatically. Open a file to attach an excerpt to your next message.'));
     }
@@ -373,3 +375,81 @@ function confirmProjectDelete(project) {
 $('projects').onclick = projectPopup;
 $('projectDetail').onclick = () => projectDetail();
 $('personalChats').onclick = () => openProject(null);
+
+
+async function projectWorkflows(project) {
+  const panel = el('section','projectPanel'), status = projectStatus();
+  panel.append(buttonAction('Back to project', () => projectDetail(project.id)));
+  projectActionTitle('Workflow documents', panel, status);
+  status.textContent = 'Loading workflow documents…';
+  try {
+    const result = await api('projects-workflow-status', {project:project.id});
+    if (!panel.isConnected) return;
+    status.textContent = '';
+    panel.insertBefore(el('p','subtle', 'Opted-in workflow documents live in the Working folder and are not selected automatically for model context. Repository details are user supplied. A matching revision checkpoint does not verify or update document contents.'), status);
+    const binding = result.binding;
+    panel.insertBefore(el('p','', binding ?
+      'Repository: ' + binding.repository + ' · Revision: ' + binding.revision + ' · Working tree: ' + binding.dirty + ' (all user reported)' :
+      'No repository revision is bound to this project.'), status);
+    if (result.snapshot_changed) panel.insertBefore(el('p','','Managed project files changed since this binding. Update the binding to describe the current selected files.'), status);
+    panel.insertBefore(buttonAction(binding ? 'Change repository revision' : 'Bind repository revision', () => projectWorkflowBinding(project, binding)), status);
+    for (const template of result.templates) {
+      const line = el('div','projectActions');
+      const stateLabel = template.exists ? (template.stale === true ? ' · Checkpoint revision changed or unknown' : template.stale === false ? ' · Latest checkpoint matches binding; contents unverified' : ' · Exists') : ' · Not created';
+      line.append(el('span','',template.label + stateLabel),
+        buttonAction(template.exists ? (template.kind === 'checkpoint' ? 'Preview addition' : 'Preview revision checkpoint') : 'Preview template', () => projectWorkflowPreview(project, {workflow:template.kind})));
+      panel.insertBefore(line, status);
+    }
+    focusFirstDialogControl(true);
+  } catch (err) { status.textContent = err.message; }
+}
+
+function projectWorkflowBinding(project, current) {
+  const panel = el('form','projectPanel'), status = projectStatus();
+  const repoLabel = el('label','','Repository label'), repo = el('input');
+  repo.required = true; repo.maxLength = 240; repo.value = current?.repository || ''; repoLabel.append(repo);
+  const revLabel = el('label','','Repository revision or commit'), revision = el('input');
+  revision.required = true; revision.maxLength = 240; revision.value = current?.revision || ''; revLabel.append(revision);
+  const dirtyLabel = el('label','','Working tree status you report'), dirty = el('select');
+  dirty.append(new Option('Unknown', 'unknown'), new Option('Clean', 'clean'), new Option('Modified', 'modified'));
+  dirty.value = current?.dirty || 'unknown'; dirtyLabel.append(dirty);
+  const submit = el('button','correct','Preview binding'); submit.type = 'submit';
+  panel.append(el('p','subtle','Enter the revision for the files you selected. Flicker does not read your repository or verify this information. Update it when your selected snapshot changes.'),
+    repoLabel, revLabel, dirtyLabel, buttonAction('Back', () => projectWorkflows(project)), submit);
+  panel.onsubmit = event => {
+    event.preventDefault();
+    projectWorkflowPreview(project, {workflow:'binding',repository:repo.value,revision:revision.value,dirty:dirty.value});
+  };
+  projectActionTitle('Bind a repository snapshot', panel, status);
+}
+
+async function projectWorkflowPreview(project, data) {
+  const panel = el('section','projectPanel'), status = projectStatus();
+  panel.append(buttonAction('Back to workflow documents', () => projectWorkflows(project)));
+  projectActionTitle('Review workflow changes', panel, status);
+  status.textContent = 'Preparing preview…';
+  try {
+    const preview = await api('projects-workflow-preview', {project:project.id,project_revision:project.revision,...data});
+    if (!panel.isConnected) return;
+    status.textContent = '';
+    panel.insertBefore(el('p','subtle','Review the exact changes to the project’s managed copies. Template additions preserve existing document text. Binding metadata may be replaced. No host files are changed.'), status);
+    for (const file of preview.files) {
+      panel.insertBefore(el('h3','',file.path),status);
+      panel.insertBefore(el('pre','projectFileText',file.diff),status);
+    }
+    const approve = buttonAction('Approve and apply changes', async () => {
+      approve.disabled = true;
+      try {
+        await api('projects-preview-apply', {project:project.id, preview:preview.preview, digest:preview.digest, approved:true});
+        if (state.project?.id === project.id) { projectAttachments = []; await load('state'); }
+        if (panel.isConnected && dialog.open) projectDetail(project.id);
+      } catch (err) { status.textContent = err.message; approve.disabled = false; }
+    },'correct');
+    const cancel = buttonAction('Cancel preview', async () => {
+      try { await api('projects-preview-cancel', {project:project.id,preview:preview.preview,digest:preview.digest}); projectWorkflows(project); }
+      catch (err) { status.textContent = err.message; }
+    });
+    panel.insertBefore(approve,status); panel.insertBefore(cancel,status);
+    focusFirstDialogControl(true);
+  } catch (err) { status.textContent = err.message; }
+}

@@ -90,7 +90,9 @@ Choose **Imported chats → Import chats**, or open **Search archive → Import 
 Drop one file, check the preview, filter by title, select chats, confirm your authority to store them and choose
 **Import selected**. The imported archive has its own search. **Undo this import** removes
 only newly saved records from the batch. You can also remove one imported chat or export
-it as JSON. See [formats, data use and deletion](docs/chat-portability.md).
+it as JSON. Flicker JSON imports reopen as read-only records with their saved
+provenance. Use **Search archive** to download the current chat as Markdown or
+JSON. See [formats, data use and deletion](docs/chat-portability.md).
 
 Open **Privacy & data** to count records, export selected categories, set diagnostic
 retention (off, one, seven or thirty days) or opt into saving the latest full request
@@ -128,6 +130,19 @@ Choose **Chats** to return to personal conversations.
   as evidence. The provider you choose can receive the relevant excerpts and
   project instructions. Saved turns record paths, span offsets and digests of
   files supplied. Editing or removing a file marks its historical sources stale.
+- **Workflow documents** offers optional ExecPlan and Repo Context templates
+  for a user-described repository snapshot, and a checkpoint for any project.
+  Enter the repository label, revision and working-tree status yourself; Flicker
+  does not inspect Git or verify those assertions. A revision checkpoint records
+  the binding but does not update or verify earlier notes. Changes to other
+  managed project files make the binding stale until you update it. Review each
+  proposed addition before applying it; existing text is preserved. Opted-in
+  workflow documents are excluded from automatic recall, while unrelated files
+  retain their existing behavior. Open a workflow document and explicitly attach
+  it to include it in a message. Project downloads and exports include the files.
+- **Skills preview.** Choose a local skill folder and invoke a declarative skill
+  in project chat. A trusted local model proposes a change to one Working
+  folder file for you to review and approve. [Skills guide](docs/agent-mode.md#declarative-skills-in-project-chat)
 - **Privacy & data** can export projects, instructions and files, and the
   archive backup includes all project data. Deleting a project deletes its
   chats and files after confirmation. A file excerpt already incorporated in

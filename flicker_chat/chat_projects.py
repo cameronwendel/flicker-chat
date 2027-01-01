@@ -225,6 +225,13 @@ def attach_sources(db, thread, turns):
         by_seq[source.pop("seq")].setdefault("project_sources", []).append(source)
 
 
+def _check_file_paths(paths):
+    for path in paths:
+        parts = path.split("/")
+        if any("/".join(parts[:i]) in paths for i in range(1, len(parts))):
+            raise ValueError("A folder and a file cannot share the same path.")
+
+
 def _save_files(db, project, entries, *, overwrite=False):
     if not isinstance(entries, list) or len(entries) > MAX_FILES:
         raise ValueError("Select up to 80 text files.")
@@ -246,10 +253,7 @@ def _save_files(db, project, entries, *, overwrite=False):
                    (project, area, path, text, hashlib.sha256(text.encode()).hexdigest()))
     for area in AREAS:
         paths = {row[0] for row in db.execute("SELECT path FROM project_files WHERE project=? AND area=?", (project, area))}
-        for path in paths:
-            parts = path.split("/")
-            if any("/".join(parts[:i]) in paths for i in range(1, len(parts))):
-                raise ValueError("A folder and a file cannot share the same path.")
+        _check_file_paths(paths)
     count, size = db.execute("""SELECT count(*),coalesce(sum(length(CAST(text AS BLOB))),0)
         FROM project_files WHERE project=?""", (project,)).fetchone()
     if count > MAX_FILES or size > MAX_PROJECT_BYTES:
@@ -290,6 +294,10 @@ def excerpts(db, project, query, selected=None):
         if terms:
             ranked = []
             for row in db.execute("SELECT area,path,text,sha256 FROM project_files WHERE project=?", (project,)):
+                # Only opted-in workflow files are excluded; legacy project files retain recall.
+                from . import project_workflows
+                if project_workflows.is_workflow_file(row["area"], row["path"], row["text"]):
+                    continue
                 path_terms = set(recall._words(row["path"]))
                 text_terms = set(recall._words(row["text"]))
                 score = 4 * len(terms & path_terms) + len(terms & text_terms)

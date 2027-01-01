@@ -796,6 +796,7 @@ input.onkeydown = e => {
 input.form.onsubmit = e => {
   e.preventDefault();
   if ($('send').disabled) return;
+  if (matchesSkillCommand(input.value)) { invokeSkill(input.value); return; }
   const c = state.connection;
   const host = chatHost(c.provider,c.auth_method);
   const last = state.turns.at(-1);
@@ -1493,6 +1494,7 @@ function searchArchive() {
   scope.options[1].textContent = state.project ? 'All chats in this project' : 'Personal chats except samples';
   $('archiveImports').onclick = importsPopup;
   $('archiveExport').onclick = exportCurrentChat;
+  $('archiveMarkdown').onclick = exportCurrentMarkdown;
   $('zone').textContent = zone + ' · Local archive only. Search makes no model calls.';
   const match = $('match'), sort = $('sort');
   match.onchange = () => {
@@ -1666,6 +1668,21 @@ async function exportCurrentChat() {
   try { const result = await api('chat-export',{thread:state.current}); downloadJSON(result.chat,'flicker-chat.json'); }
   catch (err) { window.alert(err.message); }
 }
+async function exportCurrentMarkdown() {
+  if (!state.current) { window.alert('Select a conversation first.'); return; }
+  try {
+    const {chat} = await api('chat-export',{thread:state.current});
+    const parts = ['# ' + chat.title.replace(/[\r\n]+/g,' '), '', 'Exported conversation · plaintext · not an archive backup', ''];
+    for (const turn of chat.turns) {
+      for (const [role, label] of [['user','You'],['assistant','Assistant']]) {
+        if (turn[role]) parts.push('## ' + label, '', turn[role], '');
+      }
+    }
+    const url = URL.createObjectURL(new Blob([parts.join('\n')], {type:'text/markdown;charset=utf-8'}));
+    const link = el('a'); link.href = url; link.download = 'flicker-chat.md'; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+  } catch (err) { window.alert(err.message); }
+}
 function importsPopup() {
   const panel = el('div','importsPanel');
   const intro = el('p','subtle','Imports stay read-only and outside automatic recall. Choose Continue locally on one message to use it in a new local-only chat.');
@@ -1705,7 +1722,7 @@ function importFilePopup() {
   const panel = el('div','importsPanel');
   panel.append(el('p','subtle','Choose a file you have permission to use. Preview stays in memory for up to 10 minutes. Selected chats are stored unencrypted on this device. Only text is imported.'));
   const guide = el('details','importGuide');
-  guide.append(el('summary','','Where to find an export'),el('p','subtle','Export from Open WebUI Data Controls, ChatGPT Data Controls or Claude Privacy settings. Choose a ZIP or conversation JSON file. Experimental activity support accepts English Gemini Apps prompts in Takeout JSON and labeled Copilot CSV rows with provider, role, content and optional timestamp. Activity entries stay separate.'));
+  guide.append(el('summary','','Where to find an export'),el('p','subtle','Flicker Chat JSON exports can be imported as read-only records. Export from Open WebUI Data Controls, ChatGPT Data Controls or Claude Privacy settings. Choose a ZIP or conversation JSON file. Experimental activity support accepts English Gemini Apps prompts in Takeout JSON and labeled Copilot CSV rows with provider, role, content and optional timestamp. Activity entries stay separate.'));
   const aliasLabel = el('label','importLabel','Origin account alias (optional)');
   const alias = el('input'); alias.maxLength = 64; alias.placeholder = 'e.g. personal'; aliasLabel.append(alias);
   const picker = el('input'); picker.type = 'file'; picker.accept = '.zip,.json,.csv,application/zip,application/json,text/csv'; picker.id = 'importFile';
@@ -1822,8 +1839,10 @@ async function importedChatPopup(id) {
       if (!window.confirm('Remove this imported chat? This cannot be undone.')) return;
       try { await api('import-delete',{id}); await load('state'); importsPopup(); } catch (err) { status.textContent = err.message; }
     },'Remove chat'));
+    if (chat.native_chat) tools.prepend(button('chip',() => downloadJSON(chat.native_chat,'flicker-chat.json'),'Export native JSON'));
     panel.append(tools);
     for (const warning of chat.warnings || []) panel.append(el('p','warning',warning));
+    if (chat.native_chat) nativeProvenance(panel,chat.native_chat);
     if (chat.active_id) panel.append(el('p','subtle','Active branch ends at ' + chat.active_id));
     const messages = chat.messages || [];
     let index = 0;
@@ -1836,7 +1855,7 @@ async function importedChatPopup(id) {
         const card = el('article','importMessage');
         card.append(el('strong','',message.role || 'Unknown role'),el('div','subtle',[
           typeof message.timestamp === 'number' && Math.abs(message.timestamp) <= 8640000000000 ?
-            new Date(message.timestamp * 1000).toLocaleString() : String(message.timestamp ?? 'Undated'),message.model || '',
+            new Date(chat.native_chat ? message.timestamp : message.timestamp * 1000).toLocaleString() : String(message.timestamp ?? 'Undated'),message.model || '',
           message.id ? 'ID ' + message.id : '',message.parent_id ? 'Parent ' + message.parent_id : 'No parent recorded'
         ].filter(Boolean).join(' · ')),el('p','',message.text || ''));
         if (message.id && message.text.trim()) card.append(button('chip',() => {
@@ -1849,6 +1868,26 @@ async function importedChatPopup(id) {
     }
     showBatch();
   } catch (err) { if (panel.isConnected) status.textContent = err.message; }
+}
+function nativeProvenance(panel, chat) {
+  const details = el('details','importGuide');
+  details.append(el('summary','','Native correction and evidence provenance'));
+  const bySeq = new Map(chat.turns.map(t => [t.seq,t]));
+  for (const row of chat.correction_records || [])
+    details.append(el('p','',`Turn ${row.older_id} was corrected by turn ${row.newer_id}.`));
+  for (const turn of chat.turns) {
+    const origin = turn.origin || {};
+    details.append(el('p','subtle',`Turn ${turn.id} · user: ${origin.user || 'unknown'} · assistant: ${origin.assistant || 'unknown'} · mode: ${turn.mode}`));
+    for (const ref of turn.evidence || []) {
+      const source = ref.thread === chat.id ? bySeq.get(ref.seq) : null;
+      const label = `Answer turn ${turn.id} · source ${ref.thread}, turn sequence ${ref.seq} · ${ref.role} · ${ref.tier}`;
+      if (source && !ref.stale && Number.isInteger(ref.start) && Number.isInteger(ref.end)) {
+        details.append(el('p','',label + ` · span ${ref.start}–${ref.end}: ` + Array.from(source[ref.role]).slice(ref.start,ref.end).join('')));
+      } else details.append(el('p','warning',label + ' · source unavailable or stale; span not verified.'));
+    }
+  }
+  for (const note of chat.notes || []) details.append(el('p','',`Note on turn ${note.source_id} · ${note.kind} · ${note.span_verified ? note.role + ' span ' + note.start + '–' + note.end : 'unverified span'}: ${note.text}`));
+  panel.append(details);
 }
 async function diagnosticsPopup() {
   const panel = el('div','importsPanel'); const status = el('div','subtle','Loading…'); status.setAttribute('role','status');
