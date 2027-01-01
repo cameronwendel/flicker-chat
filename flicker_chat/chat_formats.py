@@ -11,7 +11,7 @@ import stat
 import zipfile
 import zlib
 
-from . import activity_formats
+from . import activity_formats, native_portability
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_MEMBERS = 256
@@ -200,6 +200,9 @@ def _conversation(item):
 
 
 def _records(data):
+    native = native_portability.records(data)
+    if native is not None:
+        return native
     if isinstance(data, dict):
         if isinstance(data.get('conversations'), list):
             data = data['conversations']

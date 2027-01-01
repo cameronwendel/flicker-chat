@@ -32,7 +32,7 @@ Open **Privacy & data** to see counts and download a local JSON bundle. Choose a
 - **Imported chats** includes normalized text and provenance, including provider, source identifiers, available times and roles, warnings, parser version, position and digests. Treat the original export as a claim by its source. An imported assistant label alone provides no independent evidence about the model.
 - **Diagnostics** includes retained receipts. Even a digest may reveal that a predictable input was used. Full request previews, runtime credentials, settings, agent records and derived indexes are excluded from the bundle. Chat text can itself contain sensitive information. Native replies can repeat imported passages even if you exclude the imports category.
 
-The bundle uses `flicker-archive-v1`. **Search archive → Export current chat** returns one `flicker-chat-v1` record. These downloads have a working data budget of 4 MiB and 20,000 database rows, including data read for verification, plus a 32 MiB encoded output limit. Oversized requests fail without returning a partial export. Try fewer categories or individual chats. **Imported chats → Export JSON** downloads one normalized import. Use a verified SQLite backup for complete recovery.
+The bundle uses `flicker-archive-v1`. **Search archive → Export current chat JSON** returns one `flicker-chat-v1` record. These downloads have a working data budget of 4 MiB and 20,000 database rows, including data read for verification, plus a 32 MiB encoded output limit. Oversized requests fail without returning a partial export. Try fewer categories or individual chats. **Imported chats → Export JSON** downloads one normalized import. Use a verified SQLite backup for complete recovery.
 
 ## Control diagnostics
 
@@ -51,3 +51,32 @@ No telemetry is sent by this feature. It does not capture private model reasonin
 ## Deployment review
 
 The archive, backups and downloads are plaintext. Use a trusted device with appropriate access restrictions and disk protection. Keep exports outside shared or automatically synchronized folders unless sharing is intentional. Read the [operating limits and review checklist](privacy-review.md) before distributing or hosting the app.
+
+## Native chat transfer
+
+In Archive, select a conversation and choose **Export current chat JSON** for a
+native `flicker-chat-v1` file, or **Download current chat Markdown** for a
+readable plaintext transcript. Markdown is a reading copy, not an import format
+or a backup; it does not contain corrections, sources or settings. Protect both
+files as plaintext.
+
+Use **Import or browse chats → Import chats** to choose native JSON or a
+`flicker-archive-v1` JSON with chats, review the list and warnings, select chats
+and confirm permission to store them. Native imports are read-only quarantined
+records, separate from active conversations and automatic recall. They retain
+original turns, timestamps, attribution, correction records and evidence span
+metadata in their native representation. Open the imported record to inspect
+corrections, source spans and origins, or choose **Export native JSON** to
+transfer it again. An identical native chat is skipped even if the account
+alias changes. Different versions are stored separately. An archive export of
+Imports also carries these native records and can be imported again.
+
+Projects, membership, instructions, attached sources, cross-chat evidence
+targets, diagnostics, settings, embeddings, and other archive categories are
+not restored through this flow. External or stale evidence cannot be verified
+in the restored record. The provenance view flags such references as unavailable
+or stale. Source annotations remain historical data, not active recall or
+permission to use sources. A local continuation explicitly attaches only the
+selected message, and remains local-only. Legacy external imports retain their
+existing behavior. This feature is not a full archive restore; use a verified
+SQLite backup to recover the whole archive.
