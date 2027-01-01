@@ -796,6 +796,7 @@ input.onkeydown = e => {
 input.form.onsubmit = e => {
   e.preventDefault();
   if ($('send').disabled) return;
+  if (input.value.trimStart().startsWith('/')) { invokeSkill(input.value); return; }
   const c = state.connection;
   const host = chatHost(c.provider,c.auth_method);
   const last = state.turns.at(-1);

@@ -160,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(memory.encode(study_report()))
         name = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css",
                 "/routing.js": "routing.js", "/routing.css": "routing.css",
-                "/projects.js": "projects.js"}.get(self.path)
+                "/projects.js": "projects.js", "/skills.js": "skills.js"}.get(self.path)
         if name is None:
             return self.reply(b"{}", 404)
         self.reply((STATIC / name).read_bytes(), mime=mimetypes.guess_type(name)[0])
@@ -370,6 +370,9 @@ class Handler(BaseHTTPRequestHandler):
         session = data.get("session")
         sessions = self.server.sessions
         config = sessions.get(session)
+        if self.path == "/api/projects-skill-propose":
+            from . import skill_proposals
+            return skill_proposals.stage(self.server, db, data)
         if self.path.startswith("/api/projects-"):
             return self.project_action(db, data)
         if self.path.startswith(("/api/import", "/api/traces", "/api/chat-export", "/api/privacy")):

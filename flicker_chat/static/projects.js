@@ -239,6 +239,7 @@ async function projectDetail(id = state.project?.id) {
         dialog.close();
         return load('new', {project:id});
       },'correct'));
+    if (state.project?.id === id) actions.append(buttonAction('Choose skill folder', chooseSkillFolder));
     body.append(actions);
     body.append(buttonAction('Workflow documents', () => projectWorkflows(project)));
     if (state.project?.id === id) {

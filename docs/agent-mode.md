@@ -295,3 +295,23 @@ printf '%s\n' '{"code":"x=42"}' '{"code":"print(x)"}' |
   Shared pages may count twice, short spikes can escape observation and
   detached processes can escape supervision. No hard memory ceiling is
   guaranteed. Unavailable sampling blocks supervised work.
+
+## Declarative skills in project chat
+
+In an ordinary project chat, open Project and choose **Choose skill folder**.
+A browser supporting the File System Access API keeps a read-only handle in
+that tab. The browser scans the selected folder for bounded `SKILL.md` files;
+it does not read scripts or follow links named in the skill. Select the folder
+again after changing it. The folder and skill text are not retained in chat.
+
+Enter `/skill-name task` in the project chat. Choose an origin and its displayed
+SHA-256 when names collide, then select exactly one Working folder file. A single
+request sends the task, selected skill and that file to the configured trusted
+local model. Project instructions, history, recall, and other files are not
+included. The result is a complete replacement for that file, shown as a diff;
+review it before approving. No host file or project command is executed. Apply
+changes only the managed Working folder copy, which can be downloaded separately.
+The review identifies the checks performed; no tests run. Cancelling leaves the
+copy unchanged. Changing the catalog, input, settings, project or target makes
+the pending proposal invalid and requires another review. The browser must retain
+permission to re-read the selected folder for this check.
