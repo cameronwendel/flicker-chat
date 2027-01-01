@@ -38,10 +38,6 @@ for setup and current limits.
 - **Portable archives.** Add readable Markdown export and native JSON re-import.
   Verify round trips preserve corrections, attribution and evidence links,
   and that re-importing the same export avoids duplicates.
-- **Opt-in project templates.** After the reviewed-edit flow, offer ExecPlan and
-  Repo Context for explicitly connected Git repositories, plus a lightweight
-  checkpoint for other projects. Show the repository revision the notes describe
-  and preview updates for approval.
 
 ## Exploring
 

@@ -294,6 +294,9 @@ def excerpts(db, project, query, selected=None):
         if terms:
             ranked = []
             for row in db.execute("SELECT area,path,text,sha256 FROM project_files WHERE project=?", (project,)):
+                # Workflow documents are opt-in, never selected automatically.
+                if row["path"].startswith(".flicker/"):
+                    continue
                 path_terms = set(recall._words(row["path"]))
                 text_terms = set(recall._words(row["text"]))
                 score = 4 * len(terms & path_terms) + len(terms & text_terms)
