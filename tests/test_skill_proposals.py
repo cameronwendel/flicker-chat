@@ -1,10 +1,11 @@
 import hashlib
+import json
 import unittest
 import threading
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from flicker_chat import chat_projects, memory, skill_proposals
+from flicker_chat import chat_projects, memory, providers, skill_proposals
 from flicker_chat.budget import Budget
 from flicker_chat.projects import ProjectSnapshot
 from flicker_chat.settings import Connection, Sessions
@@ -35,6 +36,19 @@ class SkillProposalTests(unittest.TestCase):
         self.assertEqual(result["content"], "new\n")
         self.assertEqual(result["tests_run"], 0)
         self.assertGreaterEqual(len(checks), 2)
+
+    def test_uses_active_server_transport_and_loopback(self):
+        policy = providers.transport_policy()
+        with providers.use_transport_policy(policy), patch(
+                "flicker_chat.providers.http.client.HTTPConnection") as connection:
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(self.response).encode()
+            result = skill_proposals.propose(self.snapshot, "a.txt", "shorten", selected(),
+                                             self.config, lambda: None)
+        self.assertEqual(result['content'], 'new\n')
+        connection.assert_called_once_with('127.0.0.1', 1234, timeout=90)
+        connection.return_value.request.assert_called_once()
 
     def test_origin_hash_and_path_validation(self):
         item = selected()
@@ -77,6 +91,8 @@ class SkillProposalTests(unittest.TestCase):
             result = skill_proposals.stage(server, db, request)
         self.assertEqual(result["changes"], {"a.txt": "new\n"})
         self.assertEqual(result["kind"], "skill")
+        self.assertEqual(result["thread"], thread)
+        self.assertEqual(result["model_revision"], self.config.revision)
         self.assertEqual(chat_projects.read_file(db, project, {"area":"working", "path":"a.txt"})["text"], "old\n")
         request["thread"] = "other"
         with patch("flicker_chat.skill_proposals.providers._request") as send:

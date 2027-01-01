@@ -71,7 +71,8 @@ def propose(snapshot, path, task, selected, config, check_live):
     if len(raw) > MAX_REQUEST_BYTES or config.budget.measure(raw, len(messages)) > config.budget.limit:
         raise ValueError("Skill request exceeds the configured input budget.")
     check_live()
-    with providers.use_transport_policy(providers.transport_policy(offline_only=True)), providers.source_guard(check_live):
+    # Reuse the server transport policy; the fixed local provider targets loopback.
+    with providers.source_guard(check_live):
         response = providers._request("local", config.port, config.key, endpoint, body)
     check_live()
     try:
@@ -136,5 +137,5 @@ def stage(server, db, data):
         check()
         result = server.project_previews.stage(db, session=session, project=project, revision=revision,
                     changes={path: proposal["content"]}, kind="skill", binding=binding,
-                    checks=proposal["checks"])
+                    thread=thread, model_revision=config_revision, checks=proposal["checks"])
     return dict(result, binding=binding, skill=proposal["skill"], tests_run=0)
