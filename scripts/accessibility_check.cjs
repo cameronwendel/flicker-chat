@@ -23,7 +23,10 @@ class Mock:
         messages = data.get("messages", [])
         if len(messages) == 2 and '"proposal_contract":' in messages[1].get("content", ""):
             one_shot = json.loads(messages[1]["content"])
-            if not self.target.startswith("loopback:") or "tools" in data or set(one_shot) != {"task", "skill", "source", "proposal_contract"}:
+            expected = {"task", "source", "proposal_contract"}
+            if one_shot["task"] != "Confirm wall height in the draft.":
+                expected.add("skill")
+            if not self.target.startswith("loopback:") or "tools" in data or set(one_shot) != expected:
                 raise ValueError("Unexpected skill transport or request context")
             if one_shot["source"] != {"path": "drafts/next.md", "content": "Next task. Confirm the wall height."}:
                 raise ValueError("Skill received the wrong working file")
@@ -90,7 +93,14 @@ app.main()
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('dialog', (d) => d.dismiss());
+    let confirmation;
+    page.on('dialog', d => {
+      if (d.message().startsWith('Send this message and selected context to ') && d.message().includes('mock0')) {
+        confirmation = d.message();
+        return d.accept();
+      }
+      return d.dismiss();
+    });
     await page.route('**/*', (route) =>
       route
         .request()
@@ -138,6 +148,12 @@ app.main()
     await page.waitForSelector('#threads button');
     await audit('home');
     await page.locator('#memory .memoryOptions summary').click();
+    const windowSize = page.getByLabel('Recent window');
+    await windowSize.selectOption('4');
+    assert.equal(await windowSize.inputValue(), '4');
+    await windowSize.selectOption('2');
+    await page.locator('#memory .requestPlan summary').click();
+    assert.match(await page.locator('#memory .requestPlan').innerText(), /kept/);
     const extend = page.getByLabel('Extend short exchanges');
     assert.equal(await extend.isChecked(), false);
     await extend.check();
@@ -228,6 +244,12 @@ app.main()
     assert.match(await page.locator('.routingSummary').innerText(), /Adaptive score 1\/1/);
     assert.match(await page.locator('.routingPanel').innerText(), /Latency tie-break enabled/);
     await audit('enabled');
+    const preferences = page.getByLabel('Use my content preferences in Adaptive mode');
+    assert.equal(await preferences.isChecked(), false);
+    await preferences.check();
+    await page.getByLabel('code strength').first().selectOption('2');
+    await click('Save content preferences');
+    await page.getByText('Adaptive preferences saved in this browser.').waitFor();
     await page.keyboard.press('Escape');
     for (const [i, host] of ['api.openai.com', 'openrouter.ai', 'api.openai.com'].entries()) {
       await page.fill('#input', 'test ' + i);
@@ -282,6 +304,12 @@ app.main()
       );
     };
     await sendCheck(4, 'api.openai.com');
+    assert.match(confirmation, /api\.openai\.com · mock0 · Key 1/);
+    await page.getByLabel('Answer outcome for turn 4').selectOption('useful');
+    const stored = await page.evaluate(() => Object.entries(localStorage)
+      .filter(([key]) => key.startsWith('flicker-adaptive:')).map(([,value]) => value).join(''));
+    assert.match(stored, /"rating":"useful"/);
+    assert.doesNotMatch(stored, /selection test|synthetic-key|Mock reply/);
     await choose(model, 'manual:1');
     await sendCheck(5, 'openrouter.ai');
     await sendCheck(6, 'openrouter.ai');
@@ -446,6 +474,17 @@ app.main()
     await page.fill('#model','synthetic-local-skill');
     await page.click('#apply');
     await page.waitForSelector('dialog',{state:'hidden'});
+    await page.fill('#input','Confirm wall height in the draft.');
+    await click('Propose file edit');
+    await page.getByLabel('Working file to edit').selectOption('drafts/next.md');
+    await click('Generate proposal');
+    await page.getByRole('button',{name:'Approve and apply'}).waitFor();
+    assert.match(await page.locator('.projectFileText').innerText(), /[+]Reviewed wall height/);
+    await audit('managed-edit');
+    await click('Approve and apply');
+    await click('Undo applied edit');
+    await page.getByText('Edit undone.',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
     const skillsPath = path.join(dir,'skills');
     fs.mkdirSync(path.join(skillsPath,'review'),{recursive:true});
     const skillPath = path.join(skillsPath,'review','SKILL.md');

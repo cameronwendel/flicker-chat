@@ -1,4 +1,4 @@
-"""One-shot declarative skill proposals; no host paths or archive access.
+"""One-shot declarative single-file proposals; no host paths or archive access.
 
 The caller owns catalog selection, freshness checks and reviewed-edit approval.
 Only supplied text is inspected. The model response is a single file's complete
@@ -50,9 +50,11 @@ def propose(snapshot, path, task, selected, config, check_live):
     """
     if type(snapshot) is not ProjectSnapshot or not callable(check_live):
         raise ValueError("A managed snapshot and freshness check are required.")
-    if (not isinstance(selected, dict) or set(selected) != {"origin", "content", "sha256"}):
-        raise ValueError("Select exactly one skill origin.")
-    chosen = skill(selected["origin"], selected["content"], selected["sha256"])
+    chosen = None
+    if selected is not None:
+        if not isinstance(selected, dict) or set(selected) != {"origin", "content", "sha256"}:
+            raise ValueError("Select exactly one skill origin.")
+        chosen = skill(selected["origin"], selected["content"], selected["sha256"])
     if not _text(task, MAX_TASK_BYTES) or not task.strip():
         raise ValueError("A task is required.")
     source = snapshot.content(path)
@@ -60,10 +62,11 @@ def propose(snapshot, path, task, selected, config, check_live):
         raise ValueError("Select one trusted local model in settings.")
     providers.validate_model("local", config.model)
     providers.validate_port(config.port)
-    message = json.dumps({"proposal_contract": _SYSTEM, "task": task, "skill": {"origin": chosen["origin"],
-                          "sha256": chosen["sha256"], "instructions": chosen["content"]},
-                          "source": {"path": path, "content": source}},
-                         ensure_ascii=False, separators=(",", ":"))
+    payload = {"proposal_contract": _SYSTEM, "task": task, "source": {"path": path, "content": source}}
+    if chosen is not None:
+        payload["skill"] = {"origin": chosen["origin"], "sha256": chosen["sha256"],
+                            "instructions": chosen["content"]}
+    message = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     messages = [{"role": "system", "content": memory.SYSTEM}, {"role": "user", "content": message}]
     endpoint, body = providers._payload("local", config.model, messages, config.budget.max_output)
     body["stream"] = False
@@ -94,13 +97,13 @@ def propose(snapshot, path, task, selected, config, check_live):
     except (KeyError, TypeError, ValueError, AttributeError):
         raise ValueError("The local model did not return a complete single-file proposal.") from None
     return {"path": path, "content": replacement,
-            "skill": {k: chosen[k] for k in ("name", "origin", "sha256")},
-            "checks": ["Browser-reported skill origin, supplied text hash checked",
-                       "input budget", "local model response"], "tests_run": 0}
+            "skill": {k: chosen[k] for k in ("name", "origin", "sha256")} if chosen else None,
+            "checks": (["Browser-reported skill origin, supplied text hash checked"] if chosen else []) +
+                      ["input budget", "local model response"], "tests_run": 0}
 
 
-def stage(server, db, data):
-    """Stage a proposal against one current working-folder file in a project chat."""
+def stage(server, db, data, *, managed=False):
+    """Stage a skill or direct proposal for one working file in a project chat."""
     from . import chat_projects
     if getattr(server, "owner", None):
         raise ValueError("Skills are available in an ordinary project chat.")
@@ -110,11 +113,17 @@ def stage(server, db, data):
     config = server.sessions.get(session)
     if config.revision != config_revision:
         raise ValueError("Model settings changed. Reload before continuing.")
-    if type(data.get("catalog")) is not str or not re.fullmatch(r"[0-9a-f]{64}", data["catalog"]):
-        raise ValueError("Invalid skill catalog revision.")
-    chosen = skill(selected["origin"], selected["content"], selected["sha256"])
-    binding = hashlib.sha256(json.dumps([data["catalog"], chosen["origin"], chosen["sha256"]],
-                                        ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
+    binding = None
+    if managed:
+        selected = None
+    else:
+        if type(data.get("catalog")) is not str or not re.fullmatch(r"[0-9a-f]{64}", data["catalog"]):
+            raise ValueError("Invalid skill catalog revision.")
+        if not isinstance(selected, dict) or set(selected) != {"origin", "content", "sha256"}:
+            raise ValueError("Select exactly one skill origin.")
+        chosen = skill(selected["origin"], selected["content"], selected["sha256"])
+        binding = hashlib.sha256(json.dumps([data["catalog"], chosen["origin"], chosen["sha256"]],
+                                            ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
 
     def check():
         if server.sessions.get(session).revision != config_revision:
@@ -137,6 +146,6 @@ def stage(server, db, data):
         db.execute("BEGIN IMMEDIATE")
         check()
         result = server.project_previews.stage(db, session=session, project=project, revision=revision,
-                    changes={path: proposal["content"]}, kind="skill", binding=binding,
+                    changes={path: proposal["content"]}, kind="managed" if managed else "skill", binding=binding,
                     thread=thread, model_revision=config_revision, checks=proposal["checks"])
     return dict(result, binding=binding, skill=proposal["skill"], tests_run=0)

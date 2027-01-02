@@ -11,6 +11,7 @@
   <script defer src="/routing.js"></script>
   <script defer src="/projects.js"></script>
   <script defer src="/skills.js"></script>
+  <script defer src="/managed-edits.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#chat">Skip to conversation</a>
@@ -76,6 +77,7 @@
           <label class="pickerLabel"><span class="visually-hidden">Chat model</span><select id="chatModel" aria-label="Chat model"></select></label>
           <label class="pickerLabel effortLabel" hidden><span aria-hidden="true">Effort</span><select id="chatEffort" aria-label="Reasoning effort"></select></label>
           <button type="button" id="configure" aria-label="Model settings" aria-haspopup="dialog" title="Model settings"><span data-icon="settings"></span><span id="chosen">Model settings</span></button>
+          <button type="button" id="managedEdit" disabled>Propose file edit</button>
           <div class="space"></div>
           <button id="send" title="Send (Enter) · Shift+Enter for a new line" aria-label="Send message" disabled data-icon="up"></button>
         </div>

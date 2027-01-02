@@ -1,6 +1,7 @@
 """Per-browser hosted API-key pools. No persistent credentials or automatic retries."""
 
 import math
+import re
 import secrets
 import threading
 import time
@@ -13,6 +14,50 @@ from .settings import Connection, EFFORT_LEVELS, KEY_NAMES, effort_choices
 
 _HOSTED = frozenset(KEY_NAMES) - {"local"}
 _FIELDS = {"provider", "model", "api_key", "context", "max_output", "target", "token_limit"}
+
+SHAPES = ("long", "code", "math", "correction")
+PREFERENCE_FLOOR = Fraction(98, 100)
+
+
+def shape(db, thread, text):
+    """Coarse local signals, never an assertion of model capability."""
+    if not isinstance(text, str):
+        raise ValueError("Expected a text message.")
+    text = text.strip()[:100000]
+    flags = []
+    if len(text) >= 1200:
+        flags.append("long")
+    if re.search(r"```|\b(?:code|function|debug|python|javascript|sql)\b", text, re.I):
+        flags.append("code")
+    if re.search(r"\b(?:math|equation|calculate|proof|algebra)\b|[0-9]\s*[+*/=]\s*[0-9]", text, re.I):
+        flags.append("math")
+    recent = bool(thread and db.execute(
+        "SELECT 1 FROM supersessions s JOIN turns t ON t.thread=s.thread AND t.id=s.newer_id "
+        "WHERE s.thread=? AND t.seq >= coalesce((SELECT max(seq)-2 FROM turns WHERE thread=?), 0) LIMIT 1",
+        (thread, thread)).fetchone())
+    if recent or re.search(r"\b(?:correct(?:ion)?|actually|instead|mistake|wrong)\b", text, re.I):
+        flags.append("correction")
+    return flags or ["general"]
+
+
+def preference_scores(pool, data, flags):
+    """Validate bounded browser-local preferences; only enabled by explicit opt-in."""
+    if data is None:
+        return None
+    if not isinstance(data, list) or len(data) != len(pool.routes):
+        raise ValueError("Invalid adaptive preferences.")
+    scores = []
+    for entry in data:
+        if not isinstance(entry, dict) or set(entry) != {"strengths", "outcomes"}:
+            raise ValueError("Invalid adaptive preferences.")
+        strengths, outcomes = entry["strengths"], entry["outcomes"]
+        if (not isinstance(strengths, dict) or not isinstance(outcomes, dict) or
+            set(strengths) != set(SHAPES) | {"general"} or set(outcomes) != set(SHAPES) | {"general"} or
+            any(type(v) is not int or not 0 <= v <= 2 for v in strengths.values()) or
+            any(type(v) is not int or not -10 <= v <= 10 for v in outcomes.values())):
+            raise ValueError("Invalid adaptive preferences.")
+        scores.append((sum(strengths[f] for f in flags), sum(outcomes[f] for f in flags)))
+    return scores
 
 
 def _with_effort(config, effort, revision):
@@ -223,7 +268,7 @@ class Pool:
                                         cursor=self.cursor, lock=self.lock, latency_tiebreak=self.latency_tiebreak,
                                         timings=self.timings))
 
-    def _view(self):
+    def _view(self, preferences=None):
         now = time.monotonic()
         states = [route.usage.snapshot(route, now) for route in self.routes]
         eligible = []
@@ -246,7 +291,14 @@ class Pool:
             index, reason = eligible[0], "First ready route in round-robin order."
         else:
             best = max(states[i][1] for i in eligible)
-            tied = [i for i in eligible if states[i][1] == best]
+            contenders = eligible
+            if preferences is not None:
+                comparable = [i for i in eligible if states[i][1] >= best * PREFERENCE_FLOOR]
+                highest = max(preferences[i] for i in comparable)
+                contenders = [i for i in comparable if preferences[i] == highest]
+            # Even when opted in, equal preferences preserve exact headroom order.
+            remaining = max(states[i][1] for i in contenders)
+            tied = [i for i in contenders if states[i][1] == remaining]
             index = tied[0]
             if len(tied) == 1:
                 reason = "Highest exact remaining headroom."
@@ -260,19 +312,22 @@ class Pool:
                 reason = ("Equal headroom. The cursor order breaks the tie."
                           if not self.latency_tiebreak else
                           "Equal headroom. The cursor order breaks the tie until every tied route has 3 successful samples.")
+            if preferences is not None and tied != [i for i in eligible if states[i][1] == best]:
+                reason = "Content preferences selected among routes with at least 98% of the best headroom." + (
+                    " " + reason if len(tied) > 1 else "")
         return dict(mode=self.mode, manual_index=self.manual_index, effort=self.effort,
                     effort_choices=self._choices(), routes=[s[0] for s in states], next_index=index,
                     next_reason=reason, latency_tiebreak=self.latency_tiebreak)
 
-    def view(self):
+    def view(self, preferences=None):
         with self.lock:
-            return self._view()
+            return self._view(preferences)
 
-    def claim(self, index, revision):
+    def claim(self, index, revision, preferences=None):
         with self.lock:
             if self.active is not None:
                 raise ValueError("A routed send is already in progress. Wait for it to finish.")
-            expected = self._view()["next_index"]
+            expected = self._view(preferences)["next_index"]
             if expected is None:
                 raise ValueError("No route is available. Review usage and cooldowns in API key routing.")
             if type(index) is not int or index != expected:

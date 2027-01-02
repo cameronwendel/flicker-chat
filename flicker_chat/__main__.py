@@ -1,6 +1,7 @@
 """Run the Flicker Chat loopback app with python3 -m flicker_chat."""
 
 import argparse
+import hashlib
 import json
 import mimetypes
 import sqlite3
@@ -67,7 +68,9 @@ def state(db, key, config, embedding, *, cross_chat=False, project_id=None):
     if routes and routes["next_index"] is not None:
         config = pool.routes[routes["next_index"]].config
         connection = dict(config.public(), revision=connection["revision"])
-    return dict(threads=threads, current=key,
+    archive_path = db.execute("PRAGMA database_list").fetchone()[2]
+    archive_scope = hashlib.sha256(archive_path.encode()).hexdigest() if archive_path else None
+    return dict(threads=threads, current=key, archive_scope=archive_scope,
                 project={field: project[field] for field in ("id", "name", "memory", "revision")} if project else None,
                 trace=json.loads(trace) if trace else None,
                 routing=routes, effort=routes["effort"] if routes else config.controls.reasoning_effort or "",
@@ -162,7 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(memory.encode(study_report()))
         name = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css",
                 "/routing.js": "routing.js", "/routing.css": "routing.css",
-                "/projects.js": "projects.js", "/skills.js": "skills.js"}.get(self.path)
+                "/projects.js": "projects.js", "/skills.js": "skills.js",
+                "/managed-edits.js": "managed-edits.js"}.get(self.path)
         if name is None:
             return self.reply(b"{}", 404)
         self.reply((STATIC / name).read_bytes(), mime=mimetypes.guess_type(name)[0])
@@ -341,6 +345,8 @@ class Handler(BaseHTTPRequestHandler):
             if action == "preview-apply":
                 return self.server.project_previews.apply(db, data.get("session"), data,
                                                          model_revision=self.server.sessions.get(data.get("session")).revision)
+            if action == "managed-undo":
+                return self.server.project_previews.undo(db, data.get("session"), data)
             if action == "preview-cancel":
                 return self.server.project_previews.cancel(data.get("session"), data)
             if action == "list":
@@ -383,9 +389,9 @@ class Handler(BaseHTTPRequestHandler):
         session = data.get("session")
         sessions = self.server.sessions
         config = sessions.get(session)
-        if self.path == "/api/projects-skill-propose":
+        if self.path in ("/api/projects-skill-propose", "/api/projects-managed-propose"):
             from . import skill_proposals
-            return skill_proposals.stage(self.server, db, data)
+            return skill_proposals.stage(self.server, db, data, managed=self.path == "/api/projects-managed-propose")
         if self.path.startswith("/api/projects-"):
             return self.project_action(db, data)
         if self.path.startswith(("/api/import", "/api/traces", "/api/chat-export", "/api/privacy")):
@@ -439,6 +445,18 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid embedding settings.")
             selection = {name: selection[name] for name in ("model", "port", "profile", "revision", "threshold")}
             return calibration.calculate(selection, data["examples"])
+        if self.path == "/api/routing-preview":
+            with self.server.writer, db:
+                db.execute("BEGIN")
+                config = sessions.get(session)
+                if data.get("revision") != config.revision or config.pool is None:
+                    raise ValueError("Model settings changed. Reload before sending.")
+                if key:
+                    memory.thread(db, key)
+                flags = routing.shape(db, key, data.get("text"))
+                scores = routing.preference_scores(config.pool, data.get("adaptive_preferences"), flags)
+                view = config.pool.view(scores if config.pool.mode == "adaptive" else None)
+                return dict(shapes=flags, routing=view)
         if self.path == "/api/send":
             from . import send
             # Track only in-flight readers. Under the writer, every mutation
