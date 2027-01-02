@@ -60,8 +60,17 @@ function projectSettings(current = null) {
   const modeLabel = el('label','','Memory scope'), mode = el('select');
   mode.append(new Option('Project only', 'private'), new Option('Project and personal chats on local models', 'personal'));
   mode.value = current?.memory || 'private'; modeLabel.append(mode);
+  const confirmLabel = el('label');
+  const personalConfirm = el('input'); personalConfirm.type = 'checkbox';
+  confirmLabel.append(personalConfirm, document.createTextNode(' I understand relevant personal chats may be recalled in this project on local models.'));
+  function updateConfirmation() {
+    confirmLabel.hidden = mode.value !== 'personal' || current?.memory === 'personal';
+    if (confirmLabel.hidden) personalConfirm.checked = false;
+  }
+  mode.onchange = updateConfirmation; updateConfirmation();
   panel.append(nameLabel, modeLabel,
     el('p','subtle','All chats in this project can recall relevant project turns. Other projects are excluded. Personal recall is optional and stays local.'),
+    confirmLabel,
     instructionsLabel,
     el('p','subtle','Instructions and relevant excerpts are included when you send a message. Your selected provider can receive them.'));
   const picker = current ? null : projectFilePicker();
@@ -76,7 +85,8 @@ function projectSettings(current = null) {
     save.disabled = true;
     status.textContent = '';
     try {
-      const settings = {name:name.value.trim(), instructions:instructions.value.trim(), memory:mode.value};
+      const settings = {name:name.value.trim(), instructions:instructions.value.trim(), memory:mode.value,
+        personal_confirmed:personalConfirm.checked};
       if (current) {
         await api('projects-settings', {...settings, project:current.id, project_revision:current.revision});
         if (state.project?.id === current.id) await load('state');
@@ -241,6 +251,7 @@ async function projectDetail(id = state.project?.id) {
       },'correct'));
     if (state.project?.id === id) actions.append(buttonAction('Choose skill folder', chooseSkillFolder));
     body.append(actions);
+    body.append(buttonAction('Forget personal links', () => confirmForgetPersonalLinks(project)));
     body.append(buttonAction('Workflow documents', () => projectWorkflows(project)));
     if (state.project?.id === id) {
       body.append(el('p','subtle','Relevant excerpts can be recalled automatically. Open a file to attach an excerpt to your next message.'));
@@ -275,6 +286,16 @@ async function projectDetail(id = state.project?.id) {
     body.append(fileActions);
     focusFirstDialogControl(true);
   } catch (err) { status.textContent = err.message; }
+}
+
+function confirmForgetPersonalLinks(project) {
+  const panel = el('section', 'projectPanel'), status = projectStatus();
+  panel.append(el('p', '', 'This returns the project to project-only recall and removes links to personal source chats and affected saved request previews. Project chats, answers, project receipts and original personal chats remain. Chats that used personal sources remain local-only. Their contents may still include personal information.'));
+  const actions = el('div', 'projectActions');
+  actions.append(buttonAction('Cancel', () => projectDetail(project.id)));
+  const confirm = buttonAction('Forget personal links', () => changeProject(project, 'forget-personal-links', {confirmed:true}, status, confirm), 'danger');
+  actions.append(confirm); panel.append(actions);
+  projectActionTitle('Forget personal links', panel, status);
 }
 
 async function changeProject(project, action, data, status, control) {

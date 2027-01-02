@@ -88,6 +88,89 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(1, self.call("send")["routing"]["next_index"])
         self.assertEqual(0, self.call("send")["routing"]["next_index"])
 
+    def test_successful_dispatch_records_route_latency_only_for_the_claimed_model(self):
+        self.call("routing", **choices("adaptive"))
+        with patch("flicker_chat.send.time.monotonic_ns", side_effect=[1_000_000, 8_000_000]):
+            routes = self.call("send")["routing"]["routes"]
+        self.assertEqual([1, 0], [r["latency_samples"] for r in routes])
+        self.assertEqual([7, None], [r["latency_mean_ms"] for r in routes])
+
+    def test_headroom_explanation_windows_and_expiry(self):
+        with patch("flicker_chat.routing.time.monotonic", return_value=100) as clock:
+            pool = routing.configure(choices("adaptive")).pool
+            usage = pool.routes[0].usage
+            usage.used = 2500
+            usage.windows = {"tokens": routing.Window(50, 100, 110),
+                             "requests": routing.Window(1, 4, 105)}
+            view = pool.view()
+            route = view["routes"][0]
+            self.assertEqual({"numerator": 1, "denominator": 4}, route["score"])
+            self.assertEqual(["requests"], route["limiting"])
+            self.assertEqual((10, 5), (route["expires_tokens_seconds"], route["expires_requests_seconds"]))
+            self.assertEqual(1, view["next_index"])
+            self.assertIn("Highest", view["next_reason"])
+            clock.return_value = 105
+            route = pool.view()["routes"][0]
+            self.assertEqual({"numerator": 1, "denominator": 2}, route["score"])
+            self.assertEqual(["session", "tokens"], route["limiting"])
+            self.assertIsNone(route["expires_requests_seconds"])
+
+    def test_latency_tiebreak_needs_three_successes_for_every_tied_route(self):
+        params = choices("adaptive")
+        params["latency_tiebreak"] = True
+        pool = routing.configure(params).pool
+        pool.timings[:] = [[3, 300], [2, 20]]
+        self.assertEqual(0, pool.view()["next_index"])
+        self.assertIn("until every tied route", pool.view()["next_reason"])
+        pool.timings[1] = [3, 30]
+        self.assertEqual(1, pool.view()["next_index"])
+        self.assertIn("lowest observed", pool.view()["next_reason"])
+        pool.routes[1].usage.used = 1
+        self.assertEqual(0, pool.view()["next_index"])
+        pool.routes[1].usage.used = 0
+        pool.timings[1] = [3, 300]
+        self.assertEqual(0, pool.view()["next_index"])
+        self.assertIn("cursor order", pool.view()["next_reason"])
+        pool.claim(0, "revision")
+        pool.settle(dict(dispatched=True, http_status=429, route_latency_ns=10))
+        self.assertEqual(3, pool.timings[0][0])
+        selected = pool.select(dict(mode="manual", index=1, effort="")).pool
+        self.assertTrue(selected.latency_tiebreak)
+        self.assertIs(selected.timings, pool.timings)
+        selected.claim(1, "revision")
+        selected.settle(dict(dispatched=True, response_received=True, total_tokens=5, route_latency_ns=100))
+        self.assertEqual([4, 400], selected.timings[1])
+        self.assertEqual("Manually selected route.", selected.view()["next_reason"])
+
+    def test_latency_is_opt_in_and_validated(self):
+        params = choices("adaptive")
+        pool = routing.configure(params).pool
+        pool.timings[:] = [[3, 300], [3, 30]]
+        self.assertEqual(0, pool.view()["next_index"])
+        self.assertFalse(pool.view()["latency_tiebreak"])
+        with self.assertRaises(ValueError):
+            routing.configure({**params, "latency_tiebreak": 1})
+
+    def test_latency_setting_survives_mode_changes_but_new_pool_resets_it(self):
+        params = choices("adaptive")
+        params["latency_tiebreak"] = True
+        self.call("routing", **params)
+        first = self.server.sessions.get(self.session).pool
+        first.timings[:] = [[3, 300], [3, 30]]
+        self.assertEqual(1, self.call("state")["routing"]["next_index"])
+        self.call("chat-selection", mode="round_robin", effort="")
+        self.assertEqual(0, self.call("state")["routing"]["next_index"])
+        self.call("chat-selection", mode="manual", index=0, effort="")
+        self.assertEqual(0, self.call("state")["routing"]["next_index"])
+        self.call("chat-selection", mode="adaptive", effort="")
+        self.assertEqual(1, self.call("state")["routing"]["next_index"])
+        self.call("routing-disable")
+        self.call("routing", **choices("adaptive"))
+        state = self.call("state")["routing"]
+        self.assertFalse(state["latency_tiebreak"])
+        self.assertEqual([0, 0], [route["latency_samples"] for route in state["routes"]])
+        self.assertEqual(0, state["next_index"])
+
     def test_rate_limited_or_rejected_key_no_replay(self):
         with patch("flicker_chat.routing.time.monotonic", return_value=100) as clock:
             self.call("routing", **choices())

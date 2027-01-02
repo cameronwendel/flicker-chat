@@ -157,6 +157,103 @@ def _pack_recent(recent, room, budget):
     return hot, dialogue
 
 
+def _finish_recent(recent, hot, dialogue, budget, remaining, query):
+    """Try two complete exchanges, then one, without displacing selected sources.
+
+    remaining(dialogue) measures the actual assembled request, including
+    JSON escapes, non-ASCII text, message framing and confirmed evidence.
+    """
+    if not recent or (len(hot) == len(recent) and not any(h["clipped"] for h in hot)):
+        return hot, dialogue
+    for count in range(min(2, len(recent)), 0, -1):
+        suffix = recent[-count:]
+        full = [message(role, row[role]) for row in suffix
+                for role in ("user", "assistant") if row[role]]
+        room = remaining(full)
+        if room < 0:
+            continue
+        if len(hot) >= count and not any(h["clipped"] for h in hot[:count]):
+            return hot, dialogue
+        complete = [dict(turn_id=row["id"], seq=row["seq"], preview=row["user"],
+                         retention=round(retention(row["age"]), 3), clipped=False)
+                    for row in reversed(suffix)]
+        older, prefix = _pack_recent(recent[:-count], room, budget)
+        # Keep an already visible user cue if the proposed suffix would
+        # erase it. This protects an explicit question about an older turn.
+        terms = set(recall._words(query)) - recall._GENERIC
+        previews = {h["seq"]: h["preview"] for h in older}
+        for item in hot[count:]:
+            prior = item["preview"]
+            proposed = previews.get(item["seq"], "")
+            if (len(proposed) < len(prior) and
+                    terms.intersection(recall._words(prior)) - set(recall._words(proposed))):
+                return hot, dialogue
+        return complete + older, prefix + full
+    return hot, dialogue
+
+
+def _apply_feedback(db, key, query, hits, ratings):
+    """Rerank only ordinary same-thread candidates with prior recall receipts."""
+    if not isinstance(ratings, list) or len(ratings) > 32:
+        raise ValueError("Expected at most 32 recall ratings.")
+    terms = set(recall._words(query)) - recall._GENERIC
+    candidates = {hit["turn_id"]: hit for hit in hits if not hit.get("replaces")}
+    for vote in ratings:
+        if (not isinstance(vote, dict) or type(vote.get("useful")) is not bool
+                or any(type(vote.get(k)) is not int or not 0 < vote[k] < 2**63
+                       for k in ("answer", "turn"))):
+            raise ValueError("Invalid recall rating.")
+        hit = candidates.get(vote["turn"])
+        if not hit or not terms:
+            continue
+        prior = db.execute("""
+            SELECT a.user, e.role, e.source_hash,
+                   CASE e.role WHEN 'user' THEN t.user ELSE t.assistant END AS original
+            FROM answer_evidence e
+            JOIN turns a ON a.thread=e.thread AND a.seq=e.answer_seq
+            JOIN turns t ON t.thread=e.thread AND t.seq=e.source_seq
+            WHERE e.thread=? AND e.answer_seq=? AND t.id=? AND e.tier='active'
+              AND e.reason='Recall'
+        """, (key, vote["answer"], vote["turn"])).fetchall()
+        if not prior or any(r["role"] not in ("user", "assistant") or
+                            hashlib.sha256(r["original"].encode()).hexdigest() != r["source_hash"]
+                            for r in prior):
+            continue
+        previous = set(recall._words(prior[0]["user"])) - recall._GENERIC
+        overlap = terms & previous
+        if (recall.identifiers(terms) == recall.identifiers(previous)
+                and (terms == previous or (len(overlap) >= 2 and 2 * len(overlap) >= len(terms | previous)))):
+            hit["feedback"] = "useful" if vote["useful"] else "not useful"
+    # Leave correction positions unchanged and preserve rank inside each band.
+    ordered = iter(sorted(candidates.values(),
+                          key=lambda h: {"useful": -1, "not useful": 1}.get(h.get("feedback"), 0)))
+    return [hit if hit.get("replaces") else next(ordered) for hit in hits]
+
+
+def _extend_short_window(db, key, total, replacements, hot, dialogue, refs, active, related,
+                         skipped, fits):
+    """Use spare space for one extra short exchange. Never displace a packed item."""
+    if len(hot) != HOT or any(h["clipped"] for h in hot) or total <= HOT:
+        return False
+    prior = history(db, key, before=total - HOT + 1, limit=1, include_evidence=False)
+    if not prior:
+        return False
+    row = prior[0]
+    if (row["id"] in replacements or row["seq"] in skipped
+            or any(h["turn_id"] == row["id"] for h in active)):
+        return False
+    extra = [message(role, row[role]) for role in ("user", "assistant") if row[role]]
+    if Budget(4096).count(encode(extra)) > 96 or not fits(extra + dialogue):
+        return False
+    dialogue[:0] = extra
+    hot.append(dict(turn_id=row["id"], seq=row["seq"], preview=row["user"],
+                    retention=round(retention(HOT), 3), clipped=False, extended=True))
+    refs[:0] = [receipts.reference(row, part["role"], 0, len(part["content"]), "hot",
+                                  "Short exchange extension") for part in extra]
+    related[:] = [h for h in related if h["turn_id"] != row["id"]]
+    return True
+
+
 def _candidates(db, key, user, recent, replacements, vector_hits):
     """Fuse ranks, follow explicit corrections and include each source at most once."""
     direct, neighbors = recall.search(db, key, user, limit=5)
@@ -442,7 +539,7 @@ def _pack_associations(db, key, query, replacements, sources, active, related, e
 
 def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, followup_id=None,
           preserved_passage=None, associations=False, association_neighbors=None, other_chats=None,
-          project=None, files=(), require_files=False):
+          project=None, files=(), require_files=False, extend_recent=False, ratings=None):
     """The trace describes inputs at send time, before this exchange is stored."""
     thread(db, key)
     budget = budget or Budget()
@@ -456,6 +553,7 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
         system += ("\n\nUser-configured instructions for this project only. "
                    "Apply them within the rules above:\n" + project["instructions"])
     base = validate_input(user, budget, system=system)
+    system_size = budget.measure(encode([message("system", system)]), 1)
     retrieval_query = user
     file_refs = []
     if files:
@@ -516,12 +614,16 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
     sources = {row["id"]: row for row in recent}
     active, related, skipped, evidence = [], [], [], []
     reserved_ids = set()
+    pinned = [] if recent_only else knowledge.pins(db, key)
+    pin_ids = {p['source_id'] for p in pinned}
     if preserved_passage is not None:
         if followup_id is not None:
             raise ValueError("Choose either a follow-up or a preserved passage.")
         old, new, start, end, selected = validate_passage(db, key, preserved_passage)
         sources.update({old["id"]: old, new["id"]: new})
         reserved_ids = {old["id"], new["id"]}
+        if pin_ids & reserved_ids:
+            raise ValueError('A pinned turn overlaps the selected passage. Unpin it or remove the passage.')
         for row, text, label, begin, finish in (
             (old, selected, "selected passage from superseded message", start, end),
             (new, new["user"], "current correction", 0, len(new["user"]))):
@@ -532,6 +634,20 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
         if size(assemble(evidence=evidence)) > budget.limit:
             raise ValueError("The selected passage and correction will not fit. Increase the input target.")
         recent = [r for r in recent if r["id"] not in reserved_ids]
+    for pin in pinned:
+        row = source(db, key, pin['source_id'])
+        if pin['source_hash'] != receipts.turn_hash(row['user'], row['assistant']):
+            raise ValueError('A pinned turn changed. Refresh the conversation.')
+        part = dict(turn=row['seq'], user=row['user'], assistant=row['assistant'], label='pinned exchange')
+        evidence.append(part)
+        if size(assemble(evidence=evidence)) > budget.limit:
+            raise ValueError('Pinned exchanges do not fit. Unpin a turn or increase the input target.')
+        sources[row['id']] = row
+        active.append(dict(turn_id=row['id'], seq=row['seq'], terms=[], question=row['user'],
+                           answer=row['assistant'], summary='Pinned exchange', clipped=False,
+                           label='pinned exchange'))
+        reserved_ids.add(row['id'])
+        recent = [r for r in recent if r['id'] != row['id']]
     # Match only the confirmed excerpt and its current correction, never the
     # superseded remainder. Keep both together or omit both when space is tight.
     if preserved_passage is None and followup_id is None and not recent_only:
@@ -541,6 +657,8 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
         for item in retained_passages(db, key):
             selection = {k: v for k, v in item.items() if k != "id"}
             old, new, start, end, selected = validate_passage(db, key, selection)
+            if old['id'] in pin_ids or new['id'] in pin_ids:
+                continue
             selected_terms = set(recall._words(selected, expand=True))
             # A matching identifier in the replacement alone cannot authorize
             # a different passage from the superseded message.
@@ -554,7 +672,7 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
                     (new, new["user"], "current correction", 0, len(new["user"]))]
             notes = [dict(turn=row["seq"], user=text, assistant="", label=label)
                      for row, text, label, begin, finish in pair]
-            if size(assemble(evidence=notes)) > budget.limit:
+            if size(assemble(evidence=[*evidence, *notes])) > budget.limit:
                 continue
             evidence.extend(notes)
             sources.update({old["id"]: old, new["id"]: new})
@@ -567,6 +685,8 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
             recent = [r for r in recent if r["id"] not in reserved_ids]
             break
     if followup_id is not None:
+        if followup_id in pin_ids:
+            raise ValueError('This follow-up is already pinned. Remove the follow-up attachment or unpin the turn.')
         items = ledger.followups(db, key, followup_id)
         if not items or items[0]["resolved_by"] is not None:
             raise ValueError("That follow-up is no longer open. Refresh the conversation.")
@@ -614,6 +734,8 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
     if reserved_ids:
         hits = [h for h in hits if h["turn_id"] not in reserved_ids][:max(0, 5 - len(active))]
         neighbors = [h for h in neighbors if h["turn_id"] not in reserved_ids]
+    if ratings is not None and not recent_only and not attached:
+        hits = _apply_feedback(db, key, retrieval_query, hits, ratings)
     # Reserve at least a third of the remaining space for older hits when present.
     room = budget.limit - size(assemble(evidence=evidence))
     hot, dialogue = _pack_recent(recent, room * 2 // 3 if hits else room, budget)
@@ -670,6 +792,8 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
         free = budget.limit - size(assemble(evidence=evidence))
         if free > room * 2 // 3:
             hot, dialogue = _pack_recent(recent, free, budget)
+    hot, dialogue = _finish_recent(
+        recent, hot, dialogue, budget, lambda items: budget.limit - size(assemble(items, evidence)), retrieval_query)
     skipped.extend(row["seq"] for row in recent[:len(recent) - len(hot)])
     refs = []
     dialogue_index = 0
@@ -705,7 +829,6 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
     if associations and not recent_only:
         _pack_associations(db, key, retrieval_query, replacements, sources, active, related, evidence, refs,
                            dialogue, budget, assemble, size, association_neighbors)
-    passive = total - len(hot) - len(active) - len(related)
     if other_chats and not recent_only:
         # Pack a connected pair together, after same-chat context has claimed space.
         matches = other_chats(anchors)
@@ -723,6 +846,18 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
                 refs.append(receipts.reference(row, "user", 0, len(row["user"]), "cross", reason))
                 active.append(dict(thread=row["thread"], turn_id=row["id"], seq=row["seq"],
                                    question=row["user"], answer="", label=reason, terms=[]))
+    # Keep the fixed eviction/index boundary. A fourth turn can be shown
+    # without affecting retrieval, associations or other-chat selection.
+    density = None
+    if len(hot) == HOT and not any(h["clipped"] for h in hot):
+        density = Budget(4096).count(encode(dialogue)) / HOT
+    expanded = False
+    if (extend_recent is True and not recent_only and not attached
+            and density is not None and density <= 48):
+        expanded = _extend_short_window(
+            db, key, total, replacements, hot, dialogue, refs, active, related, skipped,
+            lambda proposed: size(assemble(proposed, evidence)) <= budget.limit)
+    passive = total - len(hot) - sum("thread" not in item for item in active) - len(related)
     messages = assemble(dialogue, evidence)
     data = encode(messages)
     used = budget.measure(data, len(messages))
@@ -730,7 +865,8 @@ def build(db, key, user, *, budget=None, vector_hits=(), recent_only=False, foll
     if used > budget.limit:
         raise ValueError("The request exceeds the context budget.")
     result = dict(messages=messages, evidence=refs, hot=hot, active=active, related=related,
-                passive=passive,
+                passive=passive, system_size=system_size, input_size=base - system_size,
+                recent_density=round(density, 1) if density is not None else None, expanded=expanded,
                 skipped=skipped, used=used, budget=budget.limit, base=base,
                 unit=budget.unit, bytes=len(data),
                 hot_size=hot_size, active_size=used - base - hot_size, seq=total + 1)

@@ -135,6 +135,8 @@ def scope(db, thread_column, project=None, *, personal=False):
 
 def create(db, data):
     settings = _settings(data)
+    if settings[1] == "personal" and data.get("personal_confirmed") is not True:
+        raise ValueError("Confirm personal chat recall before enabling it.")
     install(db)
     if db.execute("SELECT count(*) FROM chat_projects").fetchone()[0] >= MAX_PROJECTS:
         raise ValueError("This archive already has 32 projects.")
@@ -156,8 +158,24 @@ def _advance(db, project):
 
 
 def update(db, project, data):
+    current = check_revision(db, project, data.get("project_revision"))
+    settings = _settings(data)
+    if settings[1] == "personal" and current["memory"] != "personal" and data.get("personal_confirmed") is not True:
+        raise ValueError("Confirm personal chat recall before enabling it.")
+    db.execute("UPDATE chat_projects SET name=?,memory=?,instructions=? WHERE id=?", (*settings, project))
+    _advance(db, project)
+
+
+def forget_personal_links(db, project, data):
+    """Remove direct personal-source receipts, retaining chats and restrictions."""
     check_revision(db, project, data.get("project_revision"))
-    db.execute("UPDATE chat_projects SET name=?,memory=?,instructions=? WHERE id=?", (*_settings(data), project))
+    if data.get("confirmed") is not True:
+        raise ValueError("Confirm forgetting personal links.")
+    if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='cross_answer_evidence'").fetchone():
+        db.execute("""DELETE FROM cross_answer_evidence
+            WHERE thread IN (SELECT thread FROM project_chats WHERE project=?)
+              AND source_thread NOT IN (SELECT thread FROM project_chats)""", (project,))
+    db.execute("UPDATE chat_projects SET memory='private' WHERE id=?", (project,))
     _advance(db, project)
 
 

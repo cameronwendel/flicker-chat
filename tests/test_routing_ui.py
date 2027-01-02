@@ -54,7 +54,9 @@ function descendants(node) { return [node,...node.children.flatMap(descendants)]
   keys[1].value='synthetic-key-1';
   await form.onsubmit({preventDefault(){}}); assert.equal(calls.length,0, 'duplicate keys rejected');
   keys[1].value='synthetic-key-2';
-  const members=all.filter(n=>n.type==='checkbox' && !n.required);
+  const latency=all.find(n=>n.type==='checkbox' && n.parent.children.some(c=>String(c.textContent).startsWith('Use observed latency')));
+  assert.equal(!!latency.checked,false); latency.checked=true;
+  const members=all.filter(n=>n.type==='checkbox' && !n.required && n!==latency);
   members.forEach(n=>n.checked=false);
   await form.onsubmit({preventDefault(){}}); assert.equal(calls.length,0, 'at least one member required');
   members[0].checked=true;
@@ -63,12 +65,12 @@ function descendants(node) { return [node,...node.children.flatMap(descendants)]
   for (const provider of ['groq', 'together', 'mistral', 'deepseek']) assert(providers[0].children.some(n=>n.value===provider));
   await form.onsubmit({preventDefault(){}});
   assert.equal(calls[0][1].routes[0].enabled,true); assert.equal(calls[0][1].routes[1].enabled,false);
-  assert.equal(calls[0][0], 'routing'); assert.equal(calls[0][1].authorized,true);
+  assert.equal(calls[0][0], 'routing'); assert.equal(calls[0][1].authorized,true); assert.equal(calls[0][1].latency_tiebreak,true);
   assert.equal(calls[0][1].routes.length,2); assert.equal(calls[0][1].routes[0].token_limit,100000);
   assert.equal(calls[1][0], 'state'); assert.equal(keys[0].value,''); assert.equal(keys[1].value,'');
   calls=[]; state.connection={revision:12}; state.routing={mode:'manual', next_index:null, routes:[
-    {provider:'openai', model:'a', enabled:true, status:'ready'},
-    {provider:'groq', model:'b', enabled:false, status:'ready'}
+    {provider:'openai', model:'a', enabled:true, status:'ready', score:{numerator:1,denominator:1}, limiting:['session'], latency_samples:0},
+    {provider:'groq', model:'b', enabled:false, status:'ready', score:{numerator:1,denominator:1}, limiting:['session'], latency_samples:0}
   ]};
   routingPopup();
   const live=descendants(current), liveMembers=live.filter(n=>n.type==='checkbox');

@@ -42,7 +42,8 @@ class ProjectTests(unittest.TestCase):
         return self.handler.dispatch(self.db, {**envelope, **data})
 
     def new(self, name="Switchyard", instructions="", mode="private", files=()):
-        return self.call("projects-create", name=name, memory=mode, instructions=instructions, files=list(files))
+        return self.call("projects-create", name=name, memory=mode, instructions=instructions, files=list(files),
+                         personal_confirmed=(mode == "personal"))
 
     def send(self, key, text, **data):
         project = chat_projects.membership(self.db, key)
@@ -137,6 +138,61 @@ class ProjectTests(unittest.TestCase):
         project_scope = self.call("search", thread=fresh, scope="all", query="LB41")
         self.assertEqual({personal}, {item["thread"] for item in personal_scope["results"]})
         self.assertEqual({fresh, first["thread"]}, {item["thread"] for item in project_scope["results"]})
+
+    def test_personal_confirmation_and_forget_preserve_history_and_boundaries(self):
+        self.call("privacy-update", request_preview=True, retention_days=7, policy_revision="initial")
+        with self.assertRaisesRegex(ValueError, "Confirm personal"):
+            self.call("projects-create", name="Unconfirmed", memory="personal")
+        personal = self.call("new")["current"]
+        self.send(personal, "LB41 manifold delivery deadline is Monday.")
+        project = self.new(mode="personal", files=[dict(area="reference", path="facts.md", text="LB41 manifold uses brass.")])
+        ident, first = project["project"], project["thread"]
+        self.call("settings", provider="local", model="fixture", port=1234,
+                  context=16384, target=4096, max_output=512)
+        self.send(first, "What is the LB41 manifold delivery deadline?")
+        self.assertTrue(chat_projects.local_restriction(self.db, first))
+        self.assertEqual(1, self.db.execute("SELECT count(*) FROM cross_answer_evidence WHERE thread=? AND source_thread=?", (first, personal)).fetchone()[0])
+        self.assertEqual(1, self.db.execute("SELECT count(*) FROM project_answer_files WHERE thread=?", (first,)).fetchone()[0])
+        self.assertIsNotNone(memory.thread(self.db, first)["trace"])
+        original = [tuple(r) for r in self.db.execute("SELECT thread,seq,user,assistant FROM turns ORDER BY thread,seq")]
+        with self.assertRaisesRegex(ValueError, "Project changed"):
+            self.call("projects-forget-personal-links", project=ident, project_revision=0, confirmed=True)
+        with self.assertRaisesRegex(ValueError, "Confirm forgetting"):
+            self.call("projects-forget-personal-links", project=ident, project_revision=1)
+        self.call("projects-forget-personal-links", project=ident, project_revision=1, confirmed=True)
+        self.assertEqual("private", chat_projects.get(self.db, ident)["memory"])
+        self.assertEqual(original, [tuple(r) for r in self.db.execute("SELECT thread,seq,user,assistant FROM turns ORDER BY thread,seq")])
+        self.assertEqual(0, self.db.execute("SELECT count(*) FROM cross_answer_evidence WHERE thread=?", (first,)).fetchone()[0])
+        self.assertEqual(1, self.db.execute("SELECT count(*) FROM project_answer_files WHERE thread=?", (first,)).fetchone()[0])
+        self.assertIsNone(memory.thread(self.db, first)["trace"])
+        self.assertTrue(chat_projects.local_restriction(self.db, first))
+        with self.assertRaisesRegex(ValueError, "Confirm personal"):
+            self.call("projects-settings", project=ident, project_revision=2, name="Switchyard", memory="personal")
+        # A restricted project thread remains searchable, but cannot be used as
+        # an automatic cross-chat source after personal recall is disabled.
+        fresh = self.call("new", project=ident)["current"]
+        self.send(fresh, "What is the LB41 manifold delivery deadline?")
+        self.assertNotIn("Monday", json.dumps(self.body(self.local)))
+        self.assertIn(first, {item["thread"] for item in self.call("search", thread=fresh, scope="all", query="LB41")["results"]})
+
+    def test_revoked_scope_excludes_personal_derived_project_threads_from_cross_recall(self):
+        personal = self.call("new")["current"]
+        self.send(personal, "LB41 manifold delivery deadline is Monday.")
+        project = self.new(mode="personal")
+        self.call("settings", provider="local", model="fixture", port=1234,
+                  context=16384, target=4096, max_output=512)
+        self.send(project["thread"], "What is the LB41 manifold delivery deadline?")
+        self.send(project["thread"], "YR72 water pump replacement is Tuesday.")
+        probe = self.call("new", project=project["project"])["current"]
+        self.send(probe, "When is the YR72 water pump replacement?")
+        self.assertIn("Tuesday", json.dumps(self.body(self.local)))
+        links = self.db.execute("SELECT count(*) FROM cross_answer_evidence WHERE thread=? AND source_thread=?", (probe, project["thread"])).fetchone()[0]
+        self.assertEqual(1, links)
+        self.call("projects-forget-personal-links", project=project["project"], project_revision=1, confirmed=True)
+        self.assertEqual(links, self.db.execute("SELECT count(*) FROM cross_answer_evidence WHERE thread=? AND source_thread=?", (probe, project["thread"])).fetchone()[0])
+        fresh = self.call("new", project=project["project"])["current"]
+        self.send(fresh, "When is the YR72 water pump replacement?")
+        self.assertNotIn("Tuesday", json.dumps(self.body(self.local)))
 
     def test_copied_files_exports_historical_receipts_and_delete(self):
         fixture = dict(area="reference", path="docs/manual.md", text="The frost seal uses a ceramic liner.")

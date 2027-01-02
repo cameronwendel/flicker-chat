@@ -150,7 +150,13 @@ def _perform(db, writer, current, key, data, state, *, generation=None, associat
 
     warning = None
     vector = None
-    with providers.source_guard(check), providers.chat_observer(state.update):
+
+    def observe_chat(fields):
+        state.update(fields)
+        if pool is not None and fields.get("dispatched"):
+            state["route_dispatch_ns"] = time.monotonic_ns()
+
+    with providers.source_guard(check), providers.chat_observer(observe_chat):
         if embedding and (key or cross_chat):
             query = state["query"] = {}
             try:
@@ -185,6 +191,8 @@ def _perform(db, writer, current, key, data, state, *, generation=None, associat
                 neighbors = (partial(semantic.associations, conn, thread, **embedding)
                              if enabled and embedding and warning is None else None)
                 return memory.build(conn, thread, user, budget=config.budget, vector_hits=tuple(hits),
+                                    extend_recent=data.get("extend_recent") is True,
+                                    ratings=data.get("recall_ratings"),
                                     followup_id=data.get("followup_id"),
                                     preserved_passage=data.get("preserved_passage"),
                                     associations=enabled, association_neighbors=neighbors,
@@ -237,6 +245,8 @@ def _perform(db, writer, current, key, data, state, *, generation=None, associat
                     options["billing_project"] = config.oauth.project
                 reply, usage = providers.generate(config.provider, config.model, trace["messages"], **options)
             state["response_received"] = True
+            if pool is not None and "route_dispatch_ns" in state:
+                state["route_latency_ns"] = time.monotonic_ns() - state["route_dispatch_ns"]
             if pool is not None:
                 pool.check_text(reply)
             if type(usage) is int and 0 <= usage < 2**63:

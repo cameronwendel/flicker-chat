@@ -79,6 +79,10 @@ let busy = false;
 let selectedFollowup = null;
 let selectedPassage = null;
 const drafts = new Map();
+// Ephemeral controls are scoped to this tab and conversation. No transcript
+// or credential is copied into browser storage.
+const expandedChats = new Set();
+const recallRatings = new Map();
 let projectAttachments = [];
 function renderProjectAttachments() {
   $('projectAttachments').replaceChildren(...projectAttachments.map(file => {
@@ -150,6 +154,8 @@ async function load(route, data={}) {
         data.project_revision = state.project.revision;
         if (projectAttachments.length) data.project_files = projectAttachments;
       }
+      if (expandedChats.has(state.current)) data.extend_recent = true;
+      if (recallRatings.has(state.current)) data.recall_ratings = recallRatings.get(state.current);
       data.followup_id = selectedFollowup;
       if (selectedPassage) {
         const {seq, ...request} = selectedPassage;
@@ -166,6 +172,10 @@ async function load(route, data={}) {
       renderProjectAttachments();
     }
     if (route === 'send' || route === 'delete') drafts.delete(state.current);
+    if (route === 'delete') {
+      expandedChats.delete(state.current);
+      recallRatings.delete(state.current);
+    }
     if (route === 'new') $('threadFilter').value = '';
     state = {...next, routing_available:next.routing_available ?? state.routing_available,
       agent_mode:next.agent_mode ?? state.agent_mode,
@@ -185,6 +195,11 @@ async function load(route, data={}) {
           state.connection = latest.connection;
           state.budget = latest.budget;
           state.model = latest.model;
+          const nextIndex = latest.routing?.next_index;
+          if (Number.isInteger(nextIndex) && nextIndex !== data.route_index) {
+            const nextRoute = latest.routing.routes[nextIndex];
+            err.message += ` No automatic retry. Review your draft before sending to ${nextRoute.provider} · ${nextRoute.model}.`;
+          }
         }
       } catch (_) { /* keep the original error and stale revision guard */ }
     }
@@ -325,6 +340,23 @@ function knowledgeControls(row) {
     }, 'Save note'),status);
   return box;
 }
+function pinControls(row) {
+  const box = el('section','correction');
+  const pinned = (state.pins || []).some(p => p.source_id === row.id);
+  const status = el('div','warning'); status.setAttribute('role','status');
+  box.append(el('h3','','Pinned exchange'),
+    el('p','subtle','A pinned exchange includes your full message and the full assistant reply in future requests in this conversation. They are sent to the selected provider. Pins are skipped when memory is off. Up to five turns can be pinned.'));
+  box.append(button('chip', async () => {
+    try {
+      if (pinned) { dialog.close(); load('unpin-turn',{source_id:row.id}); return; }
+      const [user_hash, assistant_hash] = await Promise.all([digest(row.user), digest(row.assistant)]);
+      if (!dialog.open || !box.isConnected) return;
+      if (row.thread !== state.current) throw new Error('Conversation changed. Open the turn again.');
+      dialog.close(); load('pin-turn',{source_id:row.id,user_hash,assistant_hash});
+    } catch (err) { status.textContent = err.message; }
+  }, pinned ? 'Unpin exchange' : 'Pin exchange'), status);
+  return box;
+}
 async function source(hit) {
   if (busy) return;
   if (hit.thread && hit.thread !== state.current) return viewOriginal(hit);
@@ -350,7 +382,7 @@ async function source(hit) {
     if (row.assistant) content.push(el('h3','',row.mode === 'sample' ? 'Sample reply' : 'Assistant'), passage(row.assistant, highlight('assistant')));
     const later = state.turns.filter(t => t.seq > row.seq);
     const target = state.links[row.id];
-    if (!target) content.push(followupControls(row, later),knowledgeControls(row));
+    if (!target) content.push(pinControls(row),followupControls(row, later),knowledgeControls(row));
     if (target) {
       let last = target, visited = new Set([row.id]);
       while (state.links[last] && !visited.has(last)) { visited.add(last); last = state.links[last]; }
@@ -555,6 +587,64 @@ function reason(h,related=false) {
   }
   return parts.join(' · ');
 }
+function memoryOptions(box, t) {
+  const key = state.current;
+  if (t.seq && t.system_size != null) {
+    box.append(el('p','subtle',`System and framing ${t.system_size} · Current input and attachments ${t.input_size}`));
+    const clipped = t.hot.filter(h => h.clipped).map(h => h.seq);
+    const excerpts = t.active.filter(h => h.clipped).map(h => h.seq);
+    if (clipped.length) box.append(el('p','subtle','Clipped recent turns · ' + clipped.join(', ')));
+    if (excerpts.length) box.append(el('p','subtle','Recall excerpts · ' + excerpts.join(', ')));
+    if (t.skipped.length) box.append(el('p','subtle','Skipped for space · ' + t.skipped.join(', ')));
+    if (t.recent_density != null) box.append(el('p','subtle',
+      `Recent average · ${t.recent_density} estimated tokens per exchange` +
+      (t.expanded ? ' · Included one extra exchange' : '')));
+  }
+  if (!key || state.import_linked) return;
+  const settings = el('details','memoryOptions');
+  settings.append(el('summary','','Recall options for this tab'));
+  const label = el('label','routingMember');
+  const check = el('input');
+  check.type = 'checkbox';
+  check.checked = expandedChats.has(key);
+  check.onchange = () => check.checked ? expandedChats.add(key) : expandedChats.delete(key);
+  label.append(check, el('span','','Extend short exchanges'));
+  settings.append(label,el('p','subtle',
+    'When the last three exchanges average at most 48 estimated tokens, send a fourth short exchange to the selected model if space remains.'));
+  const votes = recallRatings.get(key) || [];
+  settings.append(el('p','subtle','Rate recalled turns to reorder similar matches in this chat. These choices reset when you reload the page.'));
+  if (votes.length) settings.append(button('chip', () => {
+    recallRatings.delete(key);
+    renderMemory();
+    $('memory').querySelector('.memoryOptions summary')?.focus();
+  }, 'Clear ratings (' + votes.length + ')'));
+  box.append(settings);
+}
+
+function rateRecall(section, hit, seq) {
+  const key = state.current;
+  const label = el('label','recallRating','Recall quality · Turn ' + hit.seq);
+  const select = el('select');
+  select.append(new Option('Unrated', ''), new Option('Useful', 'yes'), new Option('Not useful', 'no'));
+  const matches = vote => vote.turn === hit.turn_id && vote.answer === seq;
+  const existing = (recallRatings.get(key) || []).find(matches);
+  if (existing) select.value = existing.useful ? 'yes' : 'no';
+  select.onchange = () => {
+    const votes = (recallRatings.get(key) || []).filter(v => !matches(v));
+    if (select.value) votes.push({turn:hit.turn_id, answer:seq, useful:select.value === 'yes'});
+    if (votes.length) recallRatings.set(key,votes.slice(-32));
+    else recallRatings.delete(key);
+    const previous = $('memory').scrollTop;
+    renderMemory();
+    $('memory').scrollTop = previous;
+    $('memory').querySelector(`select[data-rating="${hit.seq}"]`)?.focus({preventScroll:true});
+  };
+  select.dataset.rating = hit.seq;
+  label.append(select);
+  section.append(label);
+  if (hit.feedback) section.append(el('p','subtle','Prior rating applied · ' + hit.feedback));
+}
+
 function renderMemory() {
   const t = state.trace || {used:0,base:0,active_size:0,hot_size:0,budget:state.budget,hot:[],active:[],related:[],passive:0,skipped:[]};
   const unit = t.unit || (state.trace ? 'bytes' : state.connection.unit);
@@ -580,6 +670,7 @@ function renderMemory() {
   view.disabled = !t.messages;
   box.append(head,meter,el('div','mono', t.used.toLocaleString() + ' / ' + t.budget.toLocaleString() + ' ' + unit));
   if (t.seq) box.append(legend,el('div','subtle','Last request · Turn ' + t.seq + ' · ' + timestamp(state.turns.find(row => row.seq === t.seq) || t)));
+  memoryOptions(box, t);
   if (t.project?.files.length) {
     const fileList = el('div','projectUsed');
     fileList.append(el('strong','','Project excerpts'));
@@ -617,6 +708,19 @@ function renderMemory() {
     if (state.followups.length > open.length) panel.append(closed);
     $('memory').append(panel);
   }
+  if ((state.pins || []).length) {
+    const panel = el('section','tier');
+    panel.append(el('h2','','Pinned exchanges · ' + state.pins.length),
+      el('p','subtle','Open a turn to review or unpin it. Pinned exchanges are sent to the selected provider when memory is on.'));
+    for (const pin of state.pins) {
+      const line = el('div','flex');
+      line.append(button('line', () => source({turn_id:pin.source_id}),
+        el('span','mono','#' + pin.seq),el('span','',pin.active ? 'Pinned exchange' : 'Inactive · source changed or replaced')),
+        button('chip', () => load('unpin-turn',{source_id:pin.source_id}), 'Unpin turn ' + pin.seq));
+      panel.append(line);
+    }
+    $('memory').append(panel);
+  }
   const saved = [...state.knowledge, ...state.retained];
   if (saved.length) {
     const panel = el('section','tier');
@@ -636,10 +740,10 @@ function renderMemory() {
   const hot = tier('Hot','hot',t.hot.length,'Recent exchanges in the request');
   t.hot.forEach(h => {
     const b = button('line',() => source(h), el('span','mono','#' + h.seq),el('span','ellipsis',h.preview),
-        el('span','mono',h.clipped ? 'Clipped' : Math.round(h.retention*100) + '%'));
+        el('span','mono',h.extended ? 'Extra' : h.clipped ? 'Clipped' : Math.round(h.retention*100) + '%'));
     const preview = b.querySelector('.ellipsis');
     preview.append(el('small','traceDate',traceDate(h)));
-    b.title = 'Retention by age · Open source';
+    b.title = h.extended ? 'Short exchange extension · Open source' : 'Retention by age · Open source';
     hot.append(b);
   });
   for (const [title, color, hits, desc] of [
@@ -653,8 +757,12 @@ function renderMemory() {
       head.append(el('span','space'),icon('open'));
       section.append(button('card', () => source(h), head, el('small','traceDate',traceDate(h)), el('p','',h.question || h.answer),
           el('div','terms',reason(h,color !== 'active'))));
+      if (color === 'active' && !origin && !state.import_linked && !h.replaces && !h.label && !h.kind &&
+          t.evidence?.some(e => e.seq === h.seq && e.tier === 'active' && e.reason === 'Recall')) {
+        rateRecall(section, h, t.seq);
+      }
     });
-    if (color === 'active' && t.skipped.length) section.append(el('p','subtle','Over budget · ' + t.skipped.join(', ')));
+    if (color === 'active' && t.system_size == null && t.skipped.length) section.append(el('p','subtle','Over budget · ' + t.skipped.join(', ')));
   }
   tier('Passive','passive',t.passive,'Other turns stored in the local archive');
 }
