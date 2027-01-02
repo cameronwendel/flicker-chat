@@ -15,6 +15,39 @@ function routingPopup(preferredMode) {
     panel.append(el('p', 'subtle', 'Reported usage is counted when available. Held tokens are estimates reserved for unavailable or uncertain usage. Provider limits are hints and may change.'));
     panel.append(el('p', '', `Next choice · ${pool.next_reason}`));
     panel.append(el('p', 'subtle', `Latency tie-break ${pool.latency_tiebreak ? 'enabled' : 'disabled'} for this pool. It uses successful observed request times only when all tied routes have at least 3 samples.`));
+    const savedPreferences = adaptiveStore();
+    const preferences = el('section');
+    preferences.append(el('h3', '', 'Optional content preferences'));
+    const enabledLabel = el('label', 'routingMember'), enabled = el('input');
+    enabled.type = 'checkbox'; enabled.checked = savedPreferences.enabled === true;
+    enabledLabel.append(enabled, el('span', '', 'Use my content preferences in Adaptive mode'));
+    preferences.append(enabledLabel, el('p','subtle','Only routes with at least 98% of the best available headroom can be preferred. Choose strengths for each model and rate answers in each conversation. Ratings and preferences stay in this browser, scoped to this archive. A destination confirmation appears before every preference-based send.'));
+    const strengthInputs = [], models = new Set();
+    pool.routes.forEach(route => {
+      const id = JSON.stringify([route.provider,route.model]);
+      if (models.has(id)) return;
+      models.add(id);
+      const group = el('fieldset'); group.append(el('legend','',`${route.provider} · ${route.model}`));
+      adaptiveShapes.forEach(shape => {
+        const label = el('label','',shape + ' strength '), select = el('select');
+        for (const [value, text] of [[0,'None'],[1,'Preferred'],[2,'Strong']]) select.append(new Option(text,value));
+        select.value = String(savedPreferences.strengths?.[id]?.[shape] || 0);
+        label.append(select); group.append(label); strengthInputs.push({id,shape,select});
+      });
+      preferences.append(group);
+    });
+    const savePreferences = button('chip', () => {
+      try {
+        const saved = adaptiveStore(); saved.enabled = enabled.checked; saved.strengths ||= {};
+        for (const {id,shape,select} of strengthInputs) { saved.strengths[id] ||= {}; saved.strengths[id][shape] = Number(select.value); }
+        saveAdaptiveStore(saved); showConnection(); status.textContent = 'Adaptive preferences saved in this browser.';
+      } catch (err) { status.textContent = err.message; }
+    }, 'Save content preferences');
+    const resetOutcomes = button('chip', () => {
+      try { const saved = adaptiveStore(); saved.ratings ||= {}; delete saved.ratings[state.current]; saveAdaptiveStore(saved); renderChat(); status.textContent = 'Answer outcomes cleared for this conversation.'; }
+      catch (err) { status.textContent = err.message; }
+    }, 'Clear this conversation’s answer outcomes');
+    preferences.append(savePreferences,resetOutcomes);
     const list = el('ol', 'routingSummary');
     const amount = value => value == null ? 'unknown' : Number(value).toLocaleString();
     const members = [];
@@ -72,7 +105,7 @@ function routingPopup(preferredMode) {
       }
     }, 'Save automatic routing models');
     const embeddings = button('chip', () => settings(true), 'Local embedding settings');
-    panel.append(el('p', 'subtle', 'Choose which models participate in Adaptive and Round robin. Unchecked models remain available in the chat model picker. Changing membership resets effort to its default.'), list, saveMembers, el('p', 'subtle', 'Disable routing to return to recall only. To start a new pool or reset its session budgets, disable this pool first.'), refresh, embeddings, disable, status);
+    panel.append(el('p', 'subtle', 'Choose which models participate in Adaptive and Round robin. Unchecked models remain available in the chat model picker. Changing membership resets effort to its default.'), list, saveMembers, preferences, el('p', 'subtle', 'Disable routing to return to recall only. To start a new pool or reset its session budgets, disable this pool first.'), refresh, embeddings, disable, status);
     popup('Chat routing', panel);
     return;
   }

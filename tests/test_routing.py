@@ -51,6 +51,19 @@ class RoutingTests(unittest.TestCase):
             self.key = result["current"]
         return result
 
+    def test_preview_send_rechecks_headroom_before_dispatch(self):
+        self.call("routing", **choices("adaptive"))
+        pool = self.server.sessions.get(self.session).pool
+        names = (*routing.SHAPES, "general")
+        prefs = [dict(strengths={name: 0 for name in names}, outcomes={name: 0 for name in names}) for _ in pool.routes]
+        prefs[1]["strengths"]["code"] = 2
+        preview = self.call("routing-preview", text="debug code", adaptive_preferences=prefs)
+        self.assertEqual(1, preview["routing"]["next_index"])
+        pool.routes[1].usage.used = 101
+        with self.assertRaisesRegex(ValueError, "destination changed"):
+            self.call("send", text="debug code", route_index=1, adaptive_preferences=prefs, adaptive_shapes=preview["shapes"])
+        self.assertFalse(self.https.called)
+
     def test_turn_rotation_rebuilds_context_uses_correct_key_and_records_actual_destination(self):
         params = choices()
         params["routes"][1].update(max_output=256, target=768)

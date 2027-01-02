@@ -178,6 +178,9 @@ Choose **Chats** to return to personal conversations.
   workflow documents are excluded from automatic recall, while unrelated files
   retain their existing behavior. Open a workflow document and explicitly attach
   it to include it in a message. Project downloads and exports include the files.
+- **Propose file edit.** Type a change in project chat, choose one Working
+  folder file and review a local model's diff. Apply or undo the change
+  on the managed copy. [Edit guide](docs/managed-edits.md)
 - **Skills preview.** Choose a local skill folder and invoke a declarative skill
   in project chat. A trusted local model proposes a change to one Working
   folder file for you to review and approve. [Skills guide](docs/agent-mode.md#declarative-skills-in-project-chat)
@@ -210,6 +213,9 @@ For a scripted repair, follow the [browser rehearsal](docs/agent-mode.md#browser
 instructions to start a separate agent archive. The built-in example checks
 and undoes an edit in memory. Regular chat and project Skills use the
 [ordinary launch command](#quick-start).
+
+For a single [read-only review](docs/read-only-delegation.md), supply one
+text source to a local model with a bounded share of a parent budget.
 
 To check a proposed Python edit in memory, use the [headless client](docs/agent-mode.md#inspect-and-check-your-own-python-edit).
 Choose the [managed project CLI](docs/agent-mode.md#work-on-a-durable-project-copy)
@@ -256,6 +262,7 @@ Enter two to six hosted model IDs, their API keys, context and output limits, an
 - **Adaptive** compares the fraction of each session budget left with any reported request and token limits. It chooses the model with the largest remaining share of its tightest limit and rotates ties by default. The routing panel shows each exact fraction, limiting windows and expiry times. During setup, you can let the lowest mean observed latency break exact ties once every tied model has three successful samples. Timing depends on the request and reply lengths. The same model can handle consecutive turns.
 - **Round robin** takes turns across eligible models. Two available models alternate A → B → A.
 - **A specific model** stays selected until you switch. If it becomes unavailable, sending stops. Even models excluded from automatic routing can be selected manually.
+- **Optional content preferences** let Adaptive favor the models you choose for code, math, corrections, long messages or general chat. Only eligible routes with at least 98% of the best headroom compete. You confirm the destination before each send. [Signals, answer ratings and reset](docs/adaptive-preferences.md)
 - **Manage routing…** lets you check which models participate in Adaptive and Round robin. Saving the choices keeps keys and usage counters and resets reasoning effort to the provider default.
 - **Effort** controls reasoning for compatible adapters. **Default** omits the override. Automatic modes offer the levels shared by all included adapters. If the control is hidden, choose a compatible model or adjust membership. Direct Anthropic, Google and ChatGPT plan connections do not expose this control in Flicker. A particular model may still reject a level. Check the model documentation, for example [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), [OpenRouter reasoning](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) or [Grok reasoning](https://docs.grok.com/developers/model-capabilities/text/reasoning).
 - **Refresh usage** rechecks local eligibility after cooldowns. Flicker uses response metadata without querying account balances. Providers may share limits across keys. The panel separates reported tokens from estimated holds for missing usage or uncertain delivery. Each request needs room for its input allowance and maximum output. Actual usage can exceed estimates. Set spending limits with the provider.
@@ -304,14 +311,16 @@ To check the connection, use a disposable archive. With `FLICKER_CHAT_OPENAI_HOS
 
 1. **Budget** — With a known model window the automatic target is 10% of context, rounded down, bounded to 512–4,096 estimated input tokens and reduced as needed to reserve output. An explicit input target overrides the automatic cap if it fits. The estimator counts compact JSON at one token per three ASCII bytes plus one per non-ASCII byte, 32 tokens per request and eight per message. The inspector also shows actual input usage when the endpoint reports it. Provider tokenization may differ. The app does not silently truncate the current message.
 2. **Fallback** — With an unknown window, the old 8,192-byte messages limit and 3,072-byte encoded current-input limit remain. These are reproducible engineering limits. They have no special relationship to model token windows. A separate 1 MiB HTTP body limit applies to the local app.
-3. **Hot** — The last three exchanges receive age-based retention scores. A two-turn half-life brings the score below 40% after three turns. On eviction the app stores an extractive Q&A record and indexes the original exchange. When space is tight, Flicker tries to keep the latest two complete exchanges, then one, while preserving selected evidence and visible user terms matching the question. The inspector separates system and input costs and identifies excerpts and turns skipped for space.
+3. **Hot** — By default the last three exchanges receive age-based retention scores. A two-turn half-life brings the score below 40% after three turns. On eviction the app stores an extractive Q&A record and indexes the original exchange. When space is tight, Flicker tries to keep the latest two complete exchanges, then one, while preserving selected evidence and visible user terms matching the question. The inspector separates system and input costs and identifies excerpts and turns skipped for space.
 4. **Active** — Search older text within the current conversation. Match identifiers, rank by coverage and speaker, and choose excerpts near query terms. Where enabled, combine local vector and lexical results by reciprocal rank fusion. Follow explicit replacements and deduplicate sources before packing.
 5. **Active-passive** — Show associations from shared terms one hop away. They spend zero input budget until relevant on a later turn.
 6. **Passive** — Keep the rest on disk, available for later retrieval.
 
-Open **Recall options for this tab** in the memory inspector to extend short conversations by one exchange. This is off by default. If the latest three complete exchanges average at most 48 estimated tokens each, a fourth exchange of at most 96 estimated tokens can use spare room. It can reach the selected provider. The ordinary index and three-exchange eviction schedule stay the same.
+Open **Request plan** in the inspector to see which sources fit and why others stayed out. Full corrections and fallback excerpts show separate costs against the room available at each decision. The final totals include framing and any space returned to recent turns. The plan stays in the local request preview and follows its storage setting. It adds no model input.
 
-Rate an ordinary recalled turn **Useful** or **Not useful** to move it up or down among existing matches for similar questions. The tab keeps up to 32 ratings per conversation. Clear them from the inspector or reload the page. A saved request preview can still show which rating affected that request. For an incorrect fact, mark a replacement instead.
+Under **Recall options for this tab**, choose a recent window of 3, 4, 6 or 8 exchanges for this conversation. The corresponding half-lives are 2, 3, 4 and 6 exchanges. Longer windows may send more history to the selected provider and leave less room for recall. The search index still starts after three exchanges. **Extend short exchanges** can use spare room for one more exchange of at most 96 estimated tokens when the full window averages at most 48. This extension starts off.
+
+Rate a recalled turn **Useful** or **Not useful** to reorder existing matches for similar questions. Ratings also order eligible linked sources and sources in an already selected cross-chat pair. They cannot expand the search scope, resolve an ambiguous association, override a correction or force an oversized pair into the request. The tab keeps up to 32 ratings per conversation. Clear them from the inspector or reload the page. Reloading also resets the window choice. A saved preview can still show which rating affected that request. For an incorrect fact, mark a replacement instead.
 
 Open a source and choose **Pin exchange** to include both speakers in future requests in this chat. Up to five pins are stored in the archive. If intact pins cannot fit, the send stops. Changed or replaced pins become inactive and remain removable. A pin can send the full exchange to a hosted model. Native imports preserve pins as read-only provenance.
 
@@ -336,6 +345,8 @@ Tracking is explicit and covers one user message per item. The app does not auto
 ```sh
 python3 -m flicker_chat --omlx --embedding-model EMBEDDING_ID --embedding-port 1234
 ```
+
+For queries with codes such as `UL-109`, a vector boost requires all requested codes in the source. After fusion, Flicker checks the actual excerpt, tries centering it on the codes if needed and drops a vector-backed excerpt that still lacks them. Lexical matches can cover separate parts of a comparison. An explicit replacement can omit the obsolete code. Matching a code alone does not establish that a requested detail exists.
 
 This experimental adapter is off by default. In Model settings, enable semantic recall and choose a local model, port, input profile, revision and threshold independently of the chat model. Settings apply to all conversations while the server runs and reset on restart. Use a trusted local server that supports `/v1/embeddings`. The embedding model is independent of chat generation. The background worker indexes cooled exchanges after a successful send and retries failures. Queries search vectors from the current conversation and fall back to lexical retrieval if the server fails. Existing conversations are queued when a new message is successfully sent with embeddings enabled. The 0.50 similarity cutoff is experimental.
 

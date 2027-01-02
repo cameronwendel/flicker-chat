@@ -1,6 +1,6 @@
 # Roadmap
 
-Reviewed 2026-12-31. Exploratory items describe directions under consideration.
+Reviewed 2027-01-01. Exploratory items describe directions under consideration.
 See the [README](../README.md) for setup and current limits.
 
 ## Available
@@ -18,6 +18,13 @@ See the [README](../README.md) for setup and current limits.
 
 ## Preview
 
+- **Adaptive preferences.** Choose model strengths, confirm the selected
+  destination and rate answers. [Routing guide](adaptive-preferences.md)
+- **Direct project edits.** Review and undo a local proposal for one
+  working file from ordinary chat. [Edit guide](managed-edits.md)
+- **Read-only delegation.** Give a local reviewer one supplied source and
+  a bounded share of a parent budget. [CLI guide](read-only-delegation.md)
+
 - **Agent rehearsal.** A synthetic rehearsal demonstrates review, receipts, checks
   and undo in memory. [Rehearsal guide](agent-mode.md)
 - **Managed project CLI.** Import supplied text into a separate store, preview
@@ -34,9 +41,9 @@ See the [README](../README.md) for setup and current limits.
 ## Exploring
 
 - **Persistent agents and delegation.** Start with on-demand profiles, scoped
-  correctable memory and run history. Try one read-only subagent with fresh
-  context and a share of the parent budget. Test cancellation and recovery
-  before scheduling unattended runs.
+  correctable memory and run history. Integrate the standalone reviewer
+  with durable authorization, cancellation and recovery before scheduling
+  unattended runs.
 - **Action visibility.** Show possible instruction conflicts as advisory alerts,
   alongside distinct events for provider refusals, blocked actions and verified
   effects. Enforce tool and edit permissions before effects. Keep optional

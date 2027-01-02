@@ -82,6 +82,7 @@ const drafts = new Map();
 // Ephemeral controls are scoped to this tab and conversation. No transcript
 // or credential is copied into browser storage.
 const expandedChats = new Set();
+const recallHalfLives = new Map();
 const recallRatings = new Map();
 let projectAttachments = [];
 function renderProjectAttachments() {
@@ -136,6 +137,36 @@ async function api(route, data={}) {
   if (!result.ok) throw new Error(payload.error || 'Request failed');
   return payload;
 }
+// Preferences and answer outcomes stay in this browser and archive namespace.
+const adaptiveShapes = ['general','long','code','math','correction'];
+function adaptiveStore() {
+  try {
+    if (!state.archive_scope) return {};
+    const value = JSON.parse(localStorage.getItem('flicker-adaptive:' + state.archive_scope));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  }
+  catch (_) { return {}; }
+}
+function saveAdaptiveStore(value) {
+  if (!state.archive_scope) throw new Error('Adaptive preferences need a persistent archive.');
+  try { localStorage.setItem('flicker-adaptive:' + state.archive_scope, JSON.stringify(value)); }
+  catch (_) { throw new Error('Could not save browser preferences.'); }
+}
+function adaptivePayload() {
+  const saved = adaptiveStore(), ratings = saved.ratings?.[state.current] || {};
+  return state.routing.routes.map(route => {
+    const id = JSON.stringify([route.provider, route.model]);
+    const strengths = Object.fromEntries(adaptiveShapes.map(shape => [shape, saved.strengths?.[id]?.[shape] || 0]));
+    const outcomes = Object.fromEntries(adaptiveShapes.map(shape => [shape, 0]));
+    for (const entry of Object.values(ratings)) {
+      if (entry.route !== id || !Array.isArray(entry.shapes)) continue;
+      const score = {useful:1, correct:1, refusal:-1, incorrect:-1}[entry.rating] || 0;
+      for (const shape of entry.shapes) if (shape in outcomes) outcomes[shape] += score;
+    }
+    for (const shape of adaptiveShapes) outcomes[shape] = Math.max(-10, Math.min(10, outcomes[shape]));
+    return {strengths, outcomes};
+  });
+}
 async function load(route, data={}) {
   if (busy) return;
   busy = true;
@@ -149,11 +180,12 @@ async function load(route, data={}) {
   if (route === 'send') $('replyStatus').textContent = '';
   try {
     if (route === 'send') {
-      if (state.routing) data.route_index = state.routing.next_index;
+      if (state.routing && data.route_index == null) data.route_index = state.routing.next_index;
       if (state.project) {
         data.project_revision = state.project.revision;
         if (projectAttachments.length) data.project_files = projectAttachments;
       }
+      if (recallHalfLives.has(state.current)) data.half_life = recallHalfLives.get(state.current);
       if (expandedChats.has(state.current)) data.extend_recent = true;
       if (recallRatings.has(state.current)) data.recall_ratings = recallRatings.get(state.current);
       data.followup_id = selectedFollowup;
@@ -163,6 +195,16 @@ async function load(route, data={}) {
       }
     }
     const next = await api(route, data);
+    if (route === 'send' && data.adaptive_shapes && next.current && next.turns.length) {
+      try {
+        const saved = adaptiveStore(), row = next.turns.at(-1);
+        saved.ratings ||= {}; saved.ratings[next.current] ||= {};
+        saved.ratings[next.current][row.id] = {route:JSON.stringify([row.provider,row.model]), shapes:data.adaptive_shapes, rating:''};
+        const ids = Object.keys(saved.ratings[next.current]);
+        for (const expired of ids.slice(0, -128)) delete saved.ratings[next.current][expired];
+        saveAdaptiveStore(saved);
+      } catch (_) { /* The send succeeded; rating storage is optional. */ }
+    }
     if (route === 'send' || route === 'correct' || next.current !== state.current) {
       selectedFollowup = null;
       attachPassage(null);
@@ -174,7 +216,9 @@ async function load(route, data={}) {
     if (route === 'send' || route === 'delete') drafts.delete(state.current);
     if (route === 'delete') {
       expandedChats.delete(state.current);
+      recallHalfLives.delete(state.current);
       recallRatings.delete(state.current);
+      try { const saved = adaptiveStore(); if (saved.ratings) { delete saved.ratings[state.current]; saveAdaptiveStore(saved); } } catch (_) {}
     }
     if (route === 'new') $('threadFilter').value = '';
     state = {...next, routing_available:next.routing_available ?? state.routing_available,
@@ -488,6 +532,17 @@ function exchange(row) {
   if (row.mode !== 'sample') label.append(el('small','',timestamp(row)));
   label.title = [row.provider,row.model,timestamp(row,true)].filter(Boolean).join(' · ');
   body.append(label);
+  const outcome = adaptiveStore().ratings?.[state.current]?.[row.id];
+  if (outcome) {
+    const choice = el('select');
+    for (const [value, text] of [['','Rate answer'],['useful','Useful'],['refusal','Refusal'],['correct','Correct'],['incorrect','Incorrect']]) choice.append(new Option(text,value));
+    choice.value = outcome.rating; choice.setAttribute('aria-label', 'Answer outcome for turn ' + row.seq);
+    choice.onchange = () => {
+      try { const saved = adaptiveStore(); saved.ratings[state.current][row.id].rating = choice.value; saveAdaptiveStore(saved); }
+      catch (err) { error(err); }
+    };
+    body.append(choice);
+  }
   const trace = row.seq === state.trace?.seq ? state.trace : null;
   if (row.assistant) body.append(el('p','copy',row.assistant));
   else if (trace?.active.length) body.append(el('p','copy','From turn ' + trace.active[0].seq + ' · ' + trace.active[0].summary));
@@ -587,6 +642,26 @@ function reason(h,related=false) {
   }
   return parts.join(' · ');
 }
+function renderRequestPlan(box, plan) {
+  if (plan?.version !== 1) return;
+  const panel = el('details','requestPlan');
+  panel.append(el('summary','','Request plan · ' + plan.remaining + ' ' + plan.unit + ' left'),
+    el('p','subtle',`Recent window of ${plan.window} exchanges · Half-life ${plan.half_life}`),
+    el('p','subtle','Costs show the extra space needed at each decision. The totals above reflect the final request.'));
+  const list = el('ol');
+  for (const d of plan.decisions) {
+    const target = d.turn ? ' · Turn ' + d.turn : d.position ? ' · File ' + d.position : '';
+    const detail = [d.reason, d.clipped && 'excerpt', d.replaces && 'replaces turn ' + d.replaces,
+      d.anchor && 'via turn ' + d.anchor, d.rating, d.count && d.count + ' sources',
+      d.cost != null && `needs ${d.cost} of ${d.room} available`].filter(Boolean);
+    const row = el('li');
+    row.append(el('strong','',d.stage + target + ' · ' + d.action), el('p','subtle',detail.join(' · ')));
+    list.append(row);
+  }
+  panel.append(list);
+  box.append(panel);
+}
+
 function memoryOptions(box, t) {
   const key = state.current;
   if (t.seq && t.system_size != null) {
@@ -600,9 +675,18 @@ function memoryOptions(box, t) {
       `Recent average · ${t.recent_density} estimated tokens per exchange` +
       (t.expanded ? ' · Included one extra exchange' : '')));
   }
-  if (!key || state.import_linked) return;
+  if (!key || state.import_linked) { renderRequestPlan(box, t.plan); return; }
   const settings = el('details','memoryOptions');
   settings.append(el('summary','','Recall options for this tab'));
+  const halfLabel = el('label','windowSetting','Recent window');
+  const halfLife = el('select');
+  for (const [life, window] of [[2,3],[3,4],[4,6],[6,8]]) {
+    halfLife.add(new Option(`${window} exchanges · Half-life ${life}`, String(life)));
+  }
+  halfLife.value = String(recallHalfLives.get(key) || 2);
+  halfLife.onchange = () => recallHalfLives.set(key, Number(halfLife.value));
+  halfLabel.append(halfLife);
+  settings.append(halfLabel);
   const label = el('label','routingMember');
   const check = el('input');
   check.type = 'checkbox';
@@ -610,7 +694,7 @@ function memoryOptions(box, t) {
   check.onchange = () => check.checked ? expandedChats.add(key) : expandedChats.delete(key);
   label.append(check, el('span','','Extend short exchanges'));
   settings.append(label,el('p','subtle',
-    'When the last three exchanges average at most 48 estimated tokens, send a fourth short exchange to the selected model if space remains.'));
+    'When the recent window averages at most 48 estimated tokens per exchange, send one more short exchange to the selected model if space remains.'));
   const votes = recallRatings.get(key) || [];
   settings.append(el('p','subtle','Rate recalled turns to reorder similar matches in this chat. These choices reset when you reload the page.'));
   if (votes.length) settings.append(button('chip', () => {
@@ -619,11 +703,12 @@ function memoryOptions(box, t) {
     $('memory').querySelector('.memoryOptions summary')?.focus();
   }, 'Clear ratings (' + votes.length + ')'));
   box.append(settings);
+  renderRequestPlan(box, t.plan);
 }
 
 function rateRecall(section, hit, seq) {
   const key = state.current;
-  const label = el('label','recallRating','Recall quality · Turn ' + hit.seq);
+  const label = el('label','recallRating','Recall quality · ' + (hit.thread ? hit.label.split(' · ')[0] + ' · ' : '') + 'Turn ' + hit.seq);
   const select = el('select');
   select.append(new Option('Unrated', ''), new Option('Useful', 'yes'), new Option('Not useful', 'no'));
   const matches = vote => vote.turn === hit.turn_id && vote.answer === seq;
@@ -637,9 +722,9 @@ function rateRecall(section, hit, seq) {
     const previous = $('memory').scrollTop;
     renderMemory();
     $('memory').scrollTop = previous;
-    $('memory').querySelector(`select[data-rating="${hit.seq}"]`)?.focus({preventScroll:true});
+    $('memory').querySelector(`select[data-rating="${hit.turn_id}"]`)?.focus({preventScroll:true});
   };
-  select.dataset.rating = hit.seq;
+  select.dataset.rating = hit.turn_id;
   label.append(select);
   section.append(label);
   if (hit.feedback) section.append(el('p','subtle','Prior rating applied · ' + hit.feedback));
@@ -757,8 +842,10 @@ function renderMemory() {
       head.append(el('span','space'),icon('open'));
       section.append(button('card', () => source(h), head, el('small','traceDate',traceDate(h)), el('p','',h.question || h.answer),
           el('div','terms',reason(h,color !== 'active'))));
-      if (color === 'active' && !origin && !state.import_linked && !h.replaces && !h.label && !h.kind &&
-          t.evidence?.some(e => e.seq === h.seq && e.tier === 'active' && e.reason === 'Recall')) {
+      if (color === 'active' && !state.import_linked && !h.replaces && !h.kind &&
+          t.evidence?.some(e => e.seq === h.seq && (origin
+            ? e.tier === 'cross' && e.thread === h.thread && e.turn_id === h.turn_id
+            : e.tier === 'active' && (h.association || (!h.label && e.reason === 'Recall'))))) {
         rateRecall(section, h, t.seq);
       }
     });
@@ -889,19 +976,22 @@ function resize() {
   input.style.height = 'auto';
   input.style.height = input.scrollHeight + 'px';
   const c = state.connection;
+  $('managedEdit').hidden = !state.project || !state.current;
+  $('managedEdit').disabled = busy || selectionBusy || !state.project || !state.current || !c || !input.value.trim();
   $('send').disabled = busy || selectionBusy || !c || !input.value.trim() || !!planSelectionHint(c) ||
     !!(state.project && !state.current) ||
     !!(state.local_only && chatHost(c.provider,c.auth_method)) ||
     !!(state.routing && state.routing.next_index == null);
 }
 input.oninput = resize;
+$('managedEdit').onclick = () => proposeManagedEdit(input.value);
 input.onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
     if (!busy && input.value.trim()) input.form.requestSubmit();
   }
 };
-input.form.onsubmit = e => {
+input.form.onsubmit = async e => {
   e.preventDefault();
   if ($('send').disabled) return;
   if (matchesSkillCommand(input.value)) { invokeSkill(input.value); return; }
@@ -911,7 +1001,22 @@ input.form.onsubmit = e => {
   if (!state.routing && host && last && last.mode !== 'sample' && last.provider !== c.provider &&
       !window.confirm('Send this message and selected context from this conversation to ' + host +
         '? Earlier messages and replies may be included. Start a new conversation to keep this history separate.')) return;
-  load('send',{text:input.value});
+  const text = input.value;
+  if (state.routing?.mode === 'adaptive' && adaptiveStore().enabled === true) {
+    const preferences = adaptivePayload(), thread = state.current, revision = state.connection.revision;
+    selectionBusy = true; resize();
+    try {
+      const preview = await api('routing-preview', {text, adaptive_preferences:preferences});
+      const index = preview.routing.next_index, route = preview.routing.routes[index];
+      if (!route) throw new Error('No route is available. Review usage and cooldowns.');
+      if (input.value !== text || state.current !== thread || state.connection.revision !== revision) throw new Error('The draft or conversation changed. Review it and send again.');
+      if (!window.confirm(`Send this message and selected context to ${chatHost(route.provider)} · ${route.model} · Key ${route.key_index + 1}?\nHeadroom ${route.score.numerator}/${route.score.denominator} · ${route.limiting.join(", ")}\n${preview.routing.next_reason}\nSignals: ${preview.shapes.join(', ')}.`)) return;
+      load('send', {text, route_index:index, adaptive_preferences:preferences, adaptive_shapes:preview.shapes});
+    } catch (err) { error(err); }
+    finally { selectionBusy = false; resize(); }
+    return;
+  }
+  load('send',{text});
 };
 $('new').onclick = () => load('new', {project:state.project?.id});
 $('remove').onclick = () => popup('Delete conversation?',
@@ -1009,6 +1114,10 @@ function showConnection() {
     $('chosen').textContent = ready ? mode + ' · ' + label + ' · ' + c.model : 'Review API key routing';
     $('hint').textContent = ready ? 'Next · ' + c.model + ' · Sends selected context to ' + host :
       'No available key. Open API key routing to review usage or refresh.';
+    if (ready && state.routing.mode === 'adaptive' && adaptiveStore().enabled === true) {
+      $('modeText').textContent = $('chosen').textContent = 'Adaptive';
+      $('hint').textContent = 'Adaptive · Confirm the model and destination before sending selected context.';
+    }
   }
   if (state.embedding && !state.import_linked) $('hint').textContent += ' · Embeddings to ' + embeddingDestination(state.embedding);
   if (!state.routing && state.cross_chat && !state.import_linked && ['local','offline'].includes(c.provider) &&

@@ -31,6 +31,10 @@ class Node {
   focus() {} reportValidity() { return true; }
 }
 let calls=[], current, state={routing:null}, busy=false;
+const adaptiveShapes=['general','long','code','math','correction'];
+function adaptiveStore() { return {}; }
+function saveAdaptiveStore() {}
+function Option(text,value) { const n=new Node('option','',text); n.value=String(value); return n; }
 const dialog={open:true, addEventListener() {}};
 function el(tag, cls='', text='') { return new Node(tag,cls,text); }
 function button(cls, action, ...children) { const b=el('button',cls); b.onclick=action; b.append(...children); return b; }
@@ -73,7 +77,7 @@ function descendants(node) { return [node,...node.children.flatMap(descendants)]
     {provider:'groq', model:'b', enabled:false, status:'ready', score:{numerator:1,denominator:1}, limiting:['session'], latency_samples:0}
   ]};
   routingPopup();
-  const live=descendants(current), liveMembers=live.filter(n=>n.type==='checkbox');
+  const live=descendants(current), liveMembers=live.filter(n=>n.type==='checkbox' && n.parent.children.some(c=>String(c.textContent).startsWith('Include ')));
   const save=live.find(n=>n.tagName==='button' && n.className==='correct');
   assert.deepEqual(liveMembers.map(n=>n.checked), [true,false]);
   liveMembers[0].checked=false; await save.onclick(); assert.equal(calls.length,0);

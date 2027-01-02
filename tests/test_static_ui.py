@@ -187,7 +187,7 @@ class TestClientContract(unittest.TestCase):
             "oauth/models", "oauth/check",
             "import-ticket", "import-cancel", "import-save", "imports", "import-read",
             "import-delete", "import-continue", "chat-export", "traces", "traces-clear",
-            "privacy", "privacy-update", "privacy-export", "chat-selection", "pin-turn", "unpin-turn"}, found)
+            "privacy", "privacy-update", "privacy-export", "chat-selection", "pin-turn", "unpin-turn", "routing-preview"}, found)
 
     def test_api_helper_envelope_and_error_shape(self):
         self.assertIn("fetch('/api/' + route", JS)

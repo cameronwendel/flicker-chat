@@ -89,12 +89,16 @@ class PreviewStore:
     def __init__(self, clock=time.monotonic):
         self._clock = clock
         self._pending = {}
+        self._undo = {}
 
     def _purge(self):
         now = self._clock()
         for key in tuple(self._pending):
             if self._pending[key].expires <= now:
                 del self._pending[key]
+        for key in tuple(self._undo):
+            if self._undo[key][2] <= now:
+                del self._undo[key]
 
     @staticmethod
     def _key(session, project):
@@ -106,11 +110,13 @@ class PreviewStore:
               thread=None, model_revision=None):
         key = self._key(session, project)
         chat_projects.check_revision(db, project, revision)
-        if kind not in {"skill", "template"}:
+        if kind not in {"skill", "managed", "template"}:
             raise ValueError("Unknown project edit type.")
-        if kind == "skill":
-            if not isinstance(binding, str) or not binding or len(binding) > 256:
+        if kind in {"skill", "managed"}:
+            if kind == "skill" and (not isinstance(binding, str) or not binding or len(binding) > 256):
                 raise ValueError("Pin the selected skill before previewing.")
+            if kind == "managed" and binding is not None:
+                raise ValueError("Unexpected managed edit binding.")
             if not isinstance(model_revision, str) or not model_revision or chat_projects.membership(db, thread) != project:
                 raise ValueError("Pin the project conversation and model settings before previewing.")
         elif binding is not None or thread is not None or model_revision is not None:
@@ -129,8 +135,8 @@ class PreviewStore:
             original = None
             if path in work_paths:
                 original = chat_projects.read_file(db, project, dict(area="working", path=path))["text"]
-            elif kind == "skill":
-                raise ValueError("Choose an existing Working folder file for a skill edit.")
+            elif kind in {"skill", "managed"}:
+                raise ValueError("Choose an existing Working folder file for this edit.")
             else:
                 file_count += 1
             if original == text:
@@ -184,7 +190,7 @@ class PreviewStore:
         del self._pending[key]
         if data.get("binding") != preview.binding:
             raise ValueError("The approved skill changed. Create a new preview.")
-        if preview.kind == "skill" and (
+        if preview.kind in {"skill", "managed"} and (
                 preview.model_revision != model_revision or preview.thread != data.get("thread")
                 or chat_projects.membership(db, preview.thread) != preview.project):
             raise ValueError("The project conversation or model settings changed. Create a new preview.")
@@ -200,7 +206,36 @@ class PreviewStore:
         chat_projects._save_files(db, preview.project, writes, overwrite=True)
         chat_projects._advance(db, preview.project)
         project = chat_projects.get(db, preview.project)
+        if preview.kind == "managed":
+            self._purge()
+            if len(self._undo) >= MAX_PENDING and key not in self._undo:
+                self._undo.pop(next(iter(self._undo)))
+            self._undo[key] = (preview, project["revision"], self._clock() + _TTL_SECONDS)
         return dict(status="applied", project=project, files=chat_projects.files(db, preview.project),
                     receipt=dict(preview=preview.preview, digest=preview.digest, kind=preview.kind,
                                  project_revision=project["revision"], files=[edit.hashes() for edit in preview.files],
                                  checks=[*preview.checks, "Approved revision and target contents rechecked"]))
+
+    def undo(self, db, session, data):
+        """Undo the latest managed edit only while its applied state is unchanged."""
+        if data.get("confirmed") is not True:
+            raise ValueError("Confirm the undo before restoring the file.")
+        key = self._key(session, data.get("project"))
+        self._purge()
+        saved = self._undo.get(key)
+        if not saved or data.get("preview") != saved[0].preview or data.get("digest") != saved[0].digest:
+            raise ValueError("Undo expired or changed.")
+        del self._undo[key]
+        preview, revision, _ = saved
+        if data.get("thread") != preview.thread or chat_projects.membership(db, preview.thread) != preview.project:
+            raise ValueError("The project conversation changed.")
+        chat_projects.check_revision(db, preview.project, revision)
+        for edit in preview.files:
+            current = chat_projects.read_file(db, preview.project, dict(area="working", path=edit.path))["text"]
+            if current != edit.text:
+                raise ValueError("The target file changed; undo is no longer available.")
+        chat_projects._save_files(db, preview.project,
+            [dict(area="working", path=edit.path, text=edit.original) for edit in preview.files], overwrite=True)
+        chat_projects._advance(db, preview.project)
+        return dict(status="undone", project=chat_projects.get(db, preview.project),
+                    files=chat_projects.files(db, preview.project))

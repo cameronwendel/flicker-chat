@@ -9,7 +9,7 @@ import time
 from contextlib import closing
 from functools import partial
 
-from . import chat_imports, chat_projects, chat_trace, cross_recall, egress, evidence, memory, privacy_policy, providers, semantic
+from . import chat_imports, chat_projects, chat_trace, cross_recall, egress, evidence, memory, privacy_policy, providers, routing, semantic
 from .settings import effort_choices
 
 
@@ -92,7 +92,13 @@ def _perform(db, writer, current, key, data, state, *, generation=None, associat
             pool.check_text(user)
             if key:
                 chat_imports.check_hosted(db, key)
-            config = pool.claim(data.get("route_index"), config.revision)
+            scores = None
+            if data.get("adaptive_preferences") is not None:
+                flags = routing.shape(db, key, user)
+                if pool.mode != "adaptive" or data.get("adaptive_shapes") != flags:
+                    raise ValueError("Conversation changed. Review the destination before sending again.")
+                scores = routing.preference_scores(pool, data["adaptive_preferences"], flags)
+            config = pool.claim(data.get("route_index"), config.revision, scores)
             state["pool"] = pool
         if config.key and len(config.key) >= 8 and config.key in user:
             raise ValueError("Remove the connection key from the message before sending.")
@@ -192,6 +198,7 @@ def _perform(db, writer, current, key, data, state, *, generation=None, associat
                              if enabled and embedding and warning is None else None)
                 return memory.build(conn, thread, user, budget=config.budget, vector_hits=tuple(hits),
                                     extend_recent=data.get("extend_recent") is True,
+                                    half_life=data.get("half_life", memory.HALF_LIFE),
                                     ratings=data.get("recall_ratings"),
                                     followup_id=data.get("followup_id"),
                                     preserved_passage=data.get("preserved_passage"),
