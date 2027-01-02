@@ -84,6 +84,10 @@ def find(db, key, query, anchors, *, embedding=None, vector=None,
         sql += " AND t.thread NOT IN (SELECT thread FROM local_context WHERE kind='import')"
     allowed, params = chat_projects.scope(db, "t.thread", project, personal=personal)
     sql += " AND " + allowed
+    # Once personal recall is off, another project chat that previously used
+    # personal sources must not reintroduce those sources through recall.
+    if project is not None and not personal and chat_projects.available(db):
+        sql += " AND t.thread NOT IN (SELECT thread FROM project_chats WHERE local_only=1)"
     plain_sql = sql.format(vectors="", join="")
     vector_sql = sql.format(vectors=", v.vector AS cross_vector, v.source_hash AS cross_hash",
                             join="LEFT JOIN vector_data v ON v.thread=t.thread AND v.turn_id=t.id AND v.space=?")

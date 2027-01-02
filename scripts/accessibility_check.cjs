@@ -137,6 +137,19 @@ app.main()
     await page.goto(url);
     await page.waitForSelector('#threads button');
     await audit('home');
+    await page.locator('#memory .memoryOptions summary').click();
+    const extend = page.getByLabel('Extend short exchanges');
+    assert.equal(await extend.isChecked(), false);
+    await extend.check();
+    await page.locator('#memory .recallRating select').first().selectOption('yes');
+    await page.locator('#memory .memoryOptions summary').click();
+    await click('Clear ratings (1)');
+    await page.locator('#memory .card').first().click();
+    await click('Pin exchange');
+    await page.waitForSelector('#memory .tier button:text("Unpin turn")');
+    await audit('memory-controls');
+    await page.getByRole('button', {name:/^Unpin turn/}).click();
+    await page.waitForSelector('#memory .tier button:text("Unpin turn")', {state:'detached'});
     await page.click('#diagnostics');
     await audit('diagnostics');
     await page.keyboard.press('Escape');
@@ -191,6 +204,9 @@ app.main()
     };
     await model.selectOption('adaptive');
     assert.equal(await page.getByLabel('Routing mode').inputValue(), 'adaptive');
+    const latency = page.getByLabel(/Use observed latency/);
+    assert.equal(await latency.isChecked(), false);
+    await latency.check();
     await audit('pool');
     await page.setViewportSize({ width: 320, height: 640 });
     await audit('narrow');
@@ -209,6 +225,8 @@ app.main()
     await page.locator('.routingConsent input').check();
     await click('Enable routing');
     await page.waitForSelector('.routingSummary');
+    assert.match(await page.locator('.routingSummary').innerText(), /Adaptive score 1\/1/);
+    assert.match(await page.locator('.routingPanel').innerText(), /Latency tie-break enabled/);
     await audit('enabled');
     await page.keyboard.press('Escape');
     for (const [i, host] of ['api.openai.com', 'openrouter.ai', 'api.openai.com'].entries()) {
@@ -344,6 +362,16 @@ app.main()
     await page.waitForSelector('#projectDetail:visible');
     assert.match(await page.locator('#projectDetail').innerText(), /Fixture studio/);
     await page.click('#projectDetail');
+    await click('Project settings');
+    await page.getByLabel('Memory scope').selectOption('personal');
+    await page.getByLabel(/I understand relevant personal chats/).check();
+    await click('Save project settings');
+    await click('Forget personal links');
+    await audit('forget-personal-links');
+    await click('Forget personal links');
+    await click('Project settings');
+    assert.equal(await page.getByLabel('Memory scope').inputValue(), 'private');
+    await click('Back');
     await click('New working file');
     await page.getByLabel('Relative path in Working folder').fill('drafts/next.md');
     await page.getByLabel('File contents').fill('Next task. Confirm the wall height.');

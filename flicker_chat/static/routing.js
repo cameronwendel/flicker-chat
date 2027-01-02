@@ -13,6 +13,8 @@ function routingPopup(preferredMode) {
     const pool = state.routing;
     panel.append(el('p', '', `Routing is active in ${pool.mode === 'adaptive' ? 'adaptive' : pool.mode === 'manual' ? 'manual' : 'round robin'} mode. Usage is for this session.`));
     panel.append(el('p', 'subtle', 'Reported usage is counted when available. Held tokens are estimates reserved for unavailable or uncertain usage. Provider limits are hints and may change.'));
+    panel.append(el('p', '', `Next choice · ${pool.next_reason}`));
+    panel.append(el('p', 'subtle', `Latency tie-break ${pool.latency_tiebreak ? 'enabled' : 'disabled'} for this pool. It uses successful observed request times only when all tied routes have at least 3 samples.`));
     const list = el('ol', 'routingSummary');
     const amount = value => value == null ? 'unknown' : Number(value).toLocaleString();
     const members = [];
@@ -29,7 +31,14 @@ function routingPopup(preferredMode) {
       const labels = {ready:'Ready',budget:'Insufficient session budget',cooldown:'Cooling down',blocked:'Check credentials or credits',busy:'Request in progress'};
       item.append(el('p', '', `${labels[route.status]} · ${amount(route.token_limit)} session tokens · ${amount(route.reserve_tokens)} required to start`));
       item.append(el('p', '', `${amount(route.used_tokens)} reported tokens · ${amount(route.held_tokens)} held for uncertain usage`));
-      item.append(el('p', '', `Provider estimates · ${amount(route.remaining_tokens)} tokens left · ${amount(route.remaining_requests)} requests left`));
+      const factorLabels = {session:'session budget', tokens:'token window', requests:'request window'};
+      item.append(el('p', '', `Adaptive score ${route.score.numerator}/${route.score.denominator} · Limited by ${route.limiting.map(name => factorLabels[name]).join(', ')}`));
+      for (const resource of ['tokens', 'requests']) {
+        const remaining = route['remaining_' + resource], limit = route['rate_limit_' + resource];
+        const expiry = route['expires_' + resource + '_seconds'];
+        item.append(el('p', '', `Provider ${resource} · ${amount(remaining)} remaining of ${amount(limit)} · ${expiry == null ? 'no active window' : 'expires in ' + amount(expiry) + ' seconds'}`));
+      }
+      item.append(el('p', 'subtle', `Successful timing samples · ${amount(route.latency_samples)}${route.latency_mean_ms == null ? '' : ' · mean ' + route.latency_mean_ms.toFixed(1) + ' ms'}`));
       if (route.wait_seconds) item.append(el('p','','Refresh in ' + amount(route.wait_seconds) + ' seconds.'));
       item.append(el('p', 'subtle', `Context ${route.context ? amount(route.context) : 'unknown'} · Input target ${route.target ? amount(route.target) : 'automatic'} · Max output ${amount(route.max_output)}`));
       list.append(item);
@@ -83,6 +92,9 @@ function routingPopup(preferredMode) {
   }
   if (preferredMode === 'adaptive' || preferredMode === 'round_robin') mode.value = preferredMode;
   modeLabel.append(mode);
+  const latencyLabel = el('label', 'routingMember');
+  const latency = el('input'); latency.type = 'checkbox';
+  latencyLabel.append(latency, el('span', '', 'Use observed latency to break exact adaptive headroom ties (after 3 successful samples per tied model)'));
   const routes = el('div', 'routingRoutes');
   const entries = [];
   const consent = el('input'); consent.type = 'checkbox'; consent.required = true;
@@ -142,7 +154,7 @@ function routingPopup(preferredMode) {
   const consentLabel = el('label', 'routingConsent');
   consentLabel.append(consent, el('span', '', 'I authorize sending this session’s ordinary chats and selected context to all providers and models listed above.'));
   const submit = el('button', 'correct', 'Enable routing'); submit.type = 'submit';
-  form.append(modeLabel, routes, add, consentLabel, submit, status);
+  form.append(modeLabel, latencyLabel, routes, add, consentLabel, submit, status);
   form.onsubmit = async event => {
     event.preventDefault();
     if (!form.reportValidity() || !consent.checked || submit.disabled) return;
@@ -166,7 +178,7 @@ function routingPopup(preferredMode) {
     }
     submit.disabled = add.disabled = true;
     try {
-      await api('routing', {mode:mode.value, authorized:true, routes:selected});
+      await api('routing', {mode:mode.value, latency_tiebreak:latency.checked, authorized:true, routes:selected});
       clearSecrets();
       await load('state');
       if (panel.isConnected && dialog.open) routingPopup();

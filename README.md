@@ -156,9 +156,13 @@ Choose **Chats** to return to personal conversations.
   each and 512 KB total per project.
 - **Project only** is the default. Automatic memory can use relevant recent
   or older turns from this project's chats. **Project and personal chats on
-  local models** also allows personal sources in local recall. A project chat
+  local models** requires confirmation before personal recall is enabled. A project chat
   that uses a personal source becomes local-only. Personal chats never draw
-  automatically on project chats.
+  automatically on project chats. **Forget personal links** restores project-only
+  recall, removes direct personal-source links and clears affected request
+  previews. It keeps earlier replies and the original chats. Affected chats
+  stay local-only and are excluded as sources for other project chats while
+  personal recall is off.
 - A send can include matching project file excerpts. Open a file and choose
   **Use in next message** to select an excerpt explicitly. File text is quoted
   as evidence. The provider you choose can receive the relevant excerpts and
@@ -249,7 +253,7 @@ Use **Chat model** below the message box. **Choose a model…** opens the ordina
 
 Enter two to six hosted model IDs, their API keys, context and output limits, and session token budgets. You can use one key for different models from the same provider. Give those entries the same session budget. They share usage, holds and cooldowns. Confirm that each destination may receive your messages and selected conversation context. The composer shows the next model and host. Saved replies identify the provider and model used.
 
-- **Adaptive** compares the fraction of each session budget left with any reported request and token limits. It chooses the model with the largest remaining share of its tightest limit and rotates ties. The same model can handle consecutive turns.
+- **Adaptive** compares the fraction of each session budget left with any reported request and token limits. It chooses the model with the largest remaining share of its tightest limit and rotates ties by default. The routing panel shows each exact fraction, limiting windows and expiry times. During setup, you can let the lowest mean observed latency break exact ties once every tied model has three successful samples. Timing depends on the request and reply lengths. The same model can handle consecutive turns.
 - **Round robin** takes turns across eligible models. Two available models alternate A → B → A.
 - **A specific model** stays selected until you switch. If it becomes unavailable, sending stops. Even models excluded from automatic routing can be selected manually.
 - **Manage routing…** lets you check which models participate in Adaptive and Round robin. Saving the choices keeps keys and usage counters and resets reasoning effort to the provider default.
@@ -300,10 +304,16 @@ To check the connection, use a disposable archive. With `FLICKER_CHAT_OPENAI_HOS
 
 1. **Budget** — With a known model window the automatic target is 10% of context, rounded down, bounded to 512–4,096 estimated input tokens and reduced as needed to reserve output. An explicit input target overrides the automatic cap if it fits. The estimator counts compact JSON at one token per three ASCII bytes plus one per non-ASCII byte, 32 tokens per request and eight per message. The inspector also shows actual input usage when the endpoint reports it. Provider tokenization may differ. The app does not silently truncate the current message.
 2. **Fallback** — With an unknown window, the old 8,192-byte messages limit and 3,072-byte encoded current-input limit remain. These are reproducible engineering limits. They have no special relationship to model token windows. A separate 1 MiB HTTP body limit applies to the local app.
-3. **Hot** — The last three exchanges receive age-based retention scores. A two-turn half-life brings the score below 40% after three turns. On eviction the app stores an extractive Q&A record and indexes the original exchange. It marks any clipped history.
+3. **Hot** — The last three exchanges receive age-based retention scores. A two-turn half-life brings the score below 40% after three turns. On eviction the app stores an extractive Q&A record and indexes the original exchange. When space is tight, Flicker tries to keep the latest two complete exchanges, then one, while preserving selected evidence and visible user terms matching the question. The inspector separates system and input costs and identifies excerpts and turns skipped for space.
 4. **Active** — Search older text within the current conversation. Match identifiers, rank by coverage and speaker, and choose excerpts near query terms. Where enabled, combine local vector and lexical results by reciprocal rank fusion. Follow explicit replacements and deduplicate sources before packing.
 5. **Active-passive** — Show associations from shared terms one hop away. They spend zero input budget until relevant on a later turn.
 6. **Passive** — Keep the rest on disk, available for later retrieval.
+
+Open **Recall options for this tab** in the memory inspector to extend short conversations by one exchange. This is off by default. If the latest three complete exchanges average at most 48 estimated tokens each, a fourth exchange of at most 96 estimated tokens can use spare room. It can reach the selected provider. The ordinary index and three-exchange eviction schedule stay the same.
+
+Rate an ordinary recalled turn **Useful** or **Not useful** to move it up or down among existing matches for similar questions. The tab keeps up to 32 ratings per conversation. Clear them from the inspector or reload the page. A saved request preview can still show which rating affected that request. For an incorrect fact, mark a replacement instead.
+
+Open a source and choose **Pin exchange** to include both speakers in future requests in this chat. Up to five pins are stored in the archive. If intact pins cannot fit, the send stops. Changed or replaced pins become inactive and remain removable. A pin can send the full exchange to a hosted model. Native imports preserve pins as read-only provenance.
 
 Saved notes retain the selected speaker and character range. Older notes without a range can be used only if the words occur once across the entire exchange. Ambiguous notes remain stored but hidden. Select and save the intended passage again to use it. When a query names an identifier such as `UL-109`, an automatically recalled note or retained passage must contain a matching identifier. Explicit one-time selections still work across identifiers. Lexical recall skips indexed exchanges whose text no longer matches the archive. An edit during generation marks the original receipt stale.
 

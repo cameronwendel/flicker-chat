@@ -82,6 +82,7 @@ def state(db, key, config, embedding, *, cross_chat=False, project_id=None):
                 vector_status=semantic.status(db, key, embedding.settings) if key and embedding.settings else None,
                 followups=ledger.followups(db, key) if key else [],
                 retained=memory.retained_passages(db, key) if key else [],
+                pins=knowledge.pins(db, key, include_inactive=True) if key else [],
                 knowledge=knowledge.list_items(db, key) if key else [],
                 knowledge_links=knowledge.list_links(db, key) if key else [],
                 links=ledger.links(db, key) if key else {})
@@ -357,6 +358,8 @@ class Handler(BaseHTTPRequestHandler):
                 return dict(project=ident, thread=key)
             if action == "settings":
                 chat_projects.update(db, ident, data)
+            elif action == "forget-personal-links":
+                chat_projects.forget_personal_links(db, ident, data)
             elif action in ("add-files", "edit-file", "remove-file"):
                 chat_projects.change_files(db, ident, data, action)
             elif action == "delete":
@@ -542,6 +545,10 @@ class Handler(BaseHTTPRequestHandler):
                 knowledge.add(db, key, data["source_id"], data["kind"], data["text"],
                               role=data.get("role"), start=data.get("start"), end=data.get("end"),
                               source_hash=data.get("source_hash"))
+            elif self.path == "/api/pin-turn":
+                knowledge.pin(db, key, data["source_id"], data.get("user_hash"), data.get("assistant_hash"))
+            elif self.path == "/api/unpin-turn":
+                knowledge.unpin(db, key, data["source_id"])
             elif self.path == "/api/knowledge-remove":
                 knowledge.remove(db, key, data["item_id"])
             elif self.path == "/api/knowledge-link":

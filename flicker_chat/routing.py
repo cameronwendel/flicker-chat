@@ -55,21 +55,26 @@ class KeyUsage:
         left = self.token_limit - self.used - self.held
         until = self.retry_at
         headroom = Fraction(left, self.token_limit)
+        factors = {"session": headroom}
         for resource, window in windows.items():
             if window.remaining < (route.reserve if resource == "tokens" else 1):
                 until = max(until, window.until)
             if window.limit:
-                headroom = min(headroom, Fraction(window.remaining, window.limit))
+                factors[resource] = Fraction(window.remaining, window.limit)
+                headroom = min(headroom, factors[resource])
         status = ("blocked" if self.blocked else "budget" if left < route.reserve
                   else "cooldown" if until > now else "ready")
         info = dict(provider=route.config.provider, model=route.config.model, **route.config.budget.public(),
                     enabled=route.enabled, key_index=self.key_index, effort_choices=effort_choices(route.config),
                     token_limit=self.token_limit, used_tokens=self.used, held_tokens=self.held,
                     reserve_tokens=route.reserve, status=status, wait_seconds=max(0, math.ceil(until-now)))
+        info["score"] = {"numerator": headroom.numerator, "denominator": headroom.denominator}
+        info["limiting"] = [name for name, value in factors.items() if value == headroom]
         for resource in ("tokens", "requests"):
             window = windows.get(resource)
             info["remaining_" + resource] = window.remaining if window else None
             info["rate_limit_" + resource] = window.limit if window else None
+            info["expires_" + resource + "_seconds"] = max(0, math.ceil(window.until - now)) if window else None
         return info, headroom
 
     def account(self, route, meta, now):
@@ -152,7 +157,10 @@ def configure(data):
         routes.append(route)
     if not any(r.enabled for r in routes):
         raise ValueError("Select at least one model for automatic routing.")
-    pool = Pool(mode, routes)
+    latency_tiebreak = data.get("latency_tiebreak", False)
+    if type(latency_tiebreak) is not bool:
+        raise ValueError("Choose whether to use observed latency for ties.")
+    pool = Pool(mode, routes, latency_tiebreak=latency_tiebreak)
     for route in routes:
         pool.check_text(route.config.model)
     return Connection(pool=pool)
@@ -161,13 +169,17 @@ def configure(data):
 class Pool:
     """A single in-flight send pins the displayed destination through settlement."""
 
-    def __init__(self, mode, routes, *, manual_index=None, effort="", cursor=0, lock=None):
+    def __init__(self, mode, routes, *, manual_index=None, effort="", cursor=0, lock=None,
+                 latency_tiebreak=False, timings=None):
         self.mode = mode
         self.routes = routes
         self.manual_index = manual_index
         self.effort = effort
         self.cursor = cursor
         self.active = None
+        self.latency_tiebreak = latency_tiebreak
+        # Separate observations per model, including models sharing one key.
+        self.timings = timings if timings is not None else [[0, 0] for _ in routes]
         # Old state reads can finish after a revision change. They still
         # reference the same per-key counters and rate windows.
         self.lock = lock if lock is not None else threading.Lock()
@@ -193,7 +205,8 @@ class Pool:
         with self.lock:
             if self.active is not None:
                 raise ValueError("Wait for the current send to finish before changing models.")
-            updated = Pool(mode, self.routes, manual_index=index, effort=effort, cursor=self.cursor, lock=self.lock)
+            updated = Pool(mode, self.routes, manual_index=index, effort=effort, cursor=self.cursor, lock=self.lock,
+                           latency_tiebreak=self.latency_tiebreak, timings=self.timings)
             if effort not in ("", *updated._choices()):
                 raise ValueError("Choose a reasoning effort shared by the selected models.")
             return Connection(pool=updated)
@@ -207,7 +220,8 @@ class Pool:
                 raise ValueError("Wait for the current send to finish before editing the pool.")
             routes = [replace(r, enabled=flag) for r, flag in zip(self.routes, enabled)]
             return Connection(pool=Pool(self.mode, routes, manual_index=self.manual_index,
-                                        cursor=self.cursor, lock=self.lock))
+                                        cursor=self.cursor, lock=self.lock, latency_tiebreak=self.latency_tiebreak,
+                                        timings=self.timings))
 
     def _view(self):
         now = time.monotonic()
@@ -220,15 +234,35 @@ class Pool:
                 info["status"] = "busy"
             if info["status"] == "ready" and self._included(index):
                 eligible.append(index)
+        for i, (info, _) in enumerate(states):
+            count, total_ns = self.timings[i]
+            info["latency_samples"] = count
+            info["latency_mean_ms"] = total_ns / count / 1_000_000 if count else None
         if not eligible:
-            index = None
+            index, reason = None, "No included route is ready."
+        elif self.mode == "manual":
+            index, reason = eligible[0], "Manually selected route."
         elif self.mode == "round_robin":
-            index = eligible[0]
+            index, reason = eligible[0], "First ready route in round-robin order."
         else:
-            # max() keeps the first tie in cursor order, including unused keys.
-            index = max(eligible, key=lambda i: states[i][1])
+            best = max(states[i][1] for i in eligible)
+            tied = [i for i in eligible if states[i][1] == best]
+            index = tied[0]
+            if len(tied) == 1:
+                reason = "Highest exact remaining headroom."
+            elif self.latency_tiebreak and all(self.timings[i][0] >= 3 for i in tied):
+                index = min(tied, key=lambda i: Fraction(self.timings[i][1], self.timings[i][0]))
+                fastest = Fraction(self.timings[index][1], self.timings[index][0])
+                same = sum(Fraction(self.timings[i][1], self.timings[i][0]) == fastest for i in tied)
+                reason = ("The lowest observed mean latency broke a headroom tie (at least 3 successful samples each)."
+                          if same == 1 else "The cursor order broke a tie on headroom and observed mean latency.")
+            else:
+                reason = ("Equal headroom. The cursor order breaks the tie."
+                          if not self.latency_tiebreak else
+                          "Equal headroom. The cursor order breaks the tie until every tied route has 3 successful samples.")
         return dict(mode=self.mode, manual_index=self.manual_index, effort=self.effort,
-                    effort_choices=self._choices(), routes=[s[0] for s in states], next_index=index)
+                    effort_choices=self._choices(), routes=[s[0] for s in states], next_index=index,
+                    next_reason=reason, latency_tiebreak=self.latency_tiebreak)
 
     def view(self):
         with self.lock:
@@ -253,4 +287,8 @@ class Pool:
             if meta.get("dispatched") or meta.get("response_received"):
                 route = self.routes[index]
                 route.usage.account(route, meta, time.monotonic())
+                latency = meta.get("route_latency_ns")
+                if meta.get("response_received") and type(latency) is int and latency >= 0:
+                    self.timings[index][0] += 1
+                    self.timings[index][1] += latency
                 self.cursor = (index + 1) % len(self.routes)

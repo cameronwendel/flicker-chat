@@ -10,6 +10,53 @@ from .evidence import turn_hash as _hash
 
 KINDS = ('decision', 'constraint', 'question', 'idea')
 RELATIONS = ('supports', 'supersedes', 'resolves', 'related')
+PIN_KIND = '_turn_pin_v1'
+MAX_PINS = 5
+
+
+def pins(db, key, *, include_inactive=False):
+    rows = db.execute('''SELECT k.id, k.source_id, k.source_hash, t.seq, t.user, t.assistant, s.older_id
+        FROM knowledge_items k JOIN turns t ON t.thread=k.thread AND t.id=k.source_id
+        LEFT JOIN supersessions s ON s.thread=k.thread AND s.older_id=k.source_id
+        WHERE k.thread=? AND k.kind=? ORDER BY t.seq''', (key, PIN_KIND))
+    result = []
+    for r in rows:
+        active = r['older_id'] is None and r['source_hash'] == _hash(r['user'], r['assistant'])
+        if active or include_inactive:
+            result.append(dict(id=r['id'], source_id=r['source_id'], seq=r['seq'],
+                               source_hash=r['source_hash'], active=active))
+    return result
+
+
+def pin(db, key, source_id, user_hash, assistant_hash):
+    if type(source_id) is not int:
+        raise ValueError('Choose a turn to pin.')
+    row = db.execute('SELECT user, assistant FROM turns WHERE thread=? AND id=?', (key, source_id)).fetchone()
+    if row is None:
+        raise LookupError('Turn not found in this conversation.')
+    if ledger.current(db, key, source_id) != source_id:
+        raise ValueError('Pin the current replacement instead.')
+    if (user_hash != hashlib.sha256(row['user'].encode()).hexdigest() or
+            assistant_hash != hashlib.sha256(row['assistant'].encode()).hexdigest()):
+        raise ValueError('Source text changed. Open the turn again.')
+    current = pins(db, key)
+    if any(p['source_id'] == source_id for p in current):
+        return
+    stored = db.execute('SELECT count(*) FROM knowledge_items WHERE thread=? AND kind=? AND source_id!=?',
+                        (key, PIN_KIND, source_id)).fetchone()[0]
+    if stored >= MAX_PINS:
+        raise ValueError(f'You can pin up to {MAX_PINS} turns in a conversation.')
+    db.execute('DELETE FROM knowledge_items WHERE thread=? AND source_id=? AND kind=?', (key, source_id, PIN_KIND))
+    db.execute('INSERT INTO knowledge_items(thread,source_id,kind,text,source_hash) VALUES(?,?,?,?,?)',
+               (key, source_id, PIN_KIND, '', _hash(row['user'], row['assistant'])))
+
+
+def unpin(db, key, source_id):
+    if type(source_id) is not int:
+        raise ValueError('Choose a turn to unpin.')
+    if not db.execute('DELETE FROM knowledge_items WHERE thread=? AND source_id=? AND kind=?',
+                      (key, source_id, PIN_KIND)).rowcount:
+        raise LookupError('Pin not found in this conversation.')
 
 
 def install(db):

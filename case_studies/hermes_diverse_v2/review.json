@@ -1,0 +1,26 @@
+{
+  "corpus_sha256": "fe136878d03c52ca42afbfdfce51567932385a0064a5f42f08473261e83365b5",
+  "scope": "synthetic-offline-evidence-v1",
+  "human_reviewed": false,
+  "blind_holdout": true,
+  "groups": {
+    "short": {
+      "author": "development authors and probes agent",
+      "reviewer": "label_short and audit",
+      "semantic_review": true
+    },
+    "long": {
+      "author": "development authors and probes agent",
+      "reviewer": "label_long and audit",
+      "semantic_review": true
+    },
+    "holdout": {
+      "author": "blind",
+      "reviewer": "label_hold",
+      "semantic_review": true
+    }
+  },
+  "holdout_procedure": "A separate Terra High author with no inherited context or access to development examples wrote six stories. A different agent reviewed only those stories. No product results were used in labeling.",
+  "surface_review": "Terra High agent surface received queries and six final messages only. The labels estimate reader expectations and can disagree with answerability.",
+  "review_limits": "AI reviewers checked semantics, corrections and span sufficiency. The lead reconciled disagreements before running the baseline. No human attestation, external data or independent model family."
+}
